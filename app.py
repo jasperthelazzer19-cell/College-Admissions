@@ -7385,7 +7385,9 @@ def colleges_html():
     q = (request.args.get("q") or "").strip().lower()
     state = request.args.get("state") or ""
     typ = request.args.get("type") or ""
-    rows = COLLEGES
+    # Same override chain as the school page (CDS > fresh accept > Scorecard),
+    # so a card never shows a different accept/SAT than the page it links to.
+    rows = [merged_school(c) for c in COLLEGES]
     if q: rows = [c for c in rows if q in c["name"].lower() or q in c["state"].lower()]
     if state: rows = [c for c in rows if c["state"] == state]
     if typ: rows = [c for c in rows if c["type"] == typ]
@@ -8222,7 +8224,7 @@ def signup_html():
         cta_label = "Create account & continue to checkout"
     else:
         headline = "Get your real chances — free."
-        sub = "Verified Common Data Set numbers from 334+ schools. No credit card, no spam."
+        sub = f"Verified Common Data Set numbers from {len(COLLEGES)} schools. No credit card, no spam."
         cta_label = "Create account"
     nxt_hidden = f'<input type="hidden" name="next" value="{_esc(safe_path, quote=True)}">' if safe_path else ""
     nxt_qs = f"?next={_q(safe_path, safe='/')}" if safe_path else ""
@@ -8243,7 +8245,7 @@ def signup_html():
   <p class="muted" style="font-size:.78em;margin-top:12px;line-height:1.5">By creating an account you agree to Candor's <a href="/terms" target="_blank">Terms</a>, <a href="/privacy" target="_blank">Privacy Policy</a>, and <a href="/disclaimer" target="_blank">Disclaimer</a> — admissions odds are estimates, not guarantees.</p>
   <p class="muted" style="font-size:.85em;margin-top:14px">Already registered? <a href="/login{nxt_qs}">Log in</a>.</p>
 </form>
-<p class="muted" style="font-size:.85em;margin-top:16px"><a href="/#demo" style="color:var(--text-2)">← Just try the free calculator first</a></p>
+<p class="muted" style="font-size:.85em;margin-top:16px"><a href="/colleges" style="color:var(--text-2)">← Browse schools first, no account needed</a></p>
 """, title="Sign up — Candor")
 
 
@@ -10072,7 +10074,7 @@ def profiles_index_html():
 
 <h2 style="margin-top:24px">Pick a school to see profiles</h2>
 <div class="grid">{cards}</div>
-<p style="margin-top:18px"><a class="btn btn-light" href="/colleges">Browse all 334 colleges &rarr;</a></p>
+<p style="margin-top:18px"><a class="btn btn-light" href="/colleges">Browse all {len(COLLEGES)} colleges &rarr;</a></p>
 """, title="Real Profiles — Candor")
 
 
@@ -19713,7 +19715,7 @@ def _chat_api_send_legacy_disabled():
                        f'<div style="color:var(--text-2);font-size:.92em;margin-bottom:12px">'
                        f"Upgrade to Candor Premium ($3/mo) for {PAID_MONTHLY_LIMIT} messages "
                        f"per month with the AI Advisor — personalized college admissions help "
-                       f"informed by your full profile and any of 334 schools.</div>"
+                       f"informed by your full profile and any of {len(COLLEGES)} schools.</div>"
                        f'<a href="/upgrade" class="btn btn-primary btn-sm" style="text-decoration:none">'
                        f'Upgrade →</a></div>')
             return jsonify({"error": "free_exhausted", "html": paywall}), 402

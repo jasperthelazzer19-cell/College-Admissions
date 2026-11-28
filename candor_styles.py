@@ -51,6 +51,7 @@ a:hover{color:#79d8c8}
 .nav .brand{font-weight:700;font-size:1.05em;color:var(--text);letter-spacing:-.2px}
 .nav a{color:var(--text-2);font-size:.91em;font-weight:500;transition:color .15s}
 .nav a:hover{color:var(--text)}
+.nav a.btn-primary,.nav a.btn-primary:hover{color:#031715;font-weight:700}
 .nav .sp{flex:1}
 h1,h2,h3{font-family:'Newsreader',Georgia,'Times New Roman',serif;font-feature-settings:"ss01","ss02"}
 h1{font-size:2.2em;font-weight:600;letter-spacing:-.5px;margin:8px 0 8px;color:var(--text);line-height:1.15}
