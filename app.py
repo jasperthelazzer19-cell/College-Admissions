@@ -15532,6 +15532,63 @@ def content_release_nosend():
     return redirect(url_for("content_today"))
 
 
+@app.route("/content/handoff/claim", methods=["GET", "POST"])
+def content_handoff_claim():
+    """Instinct handoff (2026-11-30). The Mac job calls this once per account per
+    posting slot; it hands back the next carousel for that account and marks it
+    posted to it, so the Today page, the account rotation and the TikTok
+    attribution loop all see it as used. Auth: key=CRON_KEY. ?dry=1 peeks only.
+
+    Pick order: this account's released-but-unposted carousels, then its pending
+    ones, then any pending carousel from an account in the SAME hook arm (keeps
+    the A/B readout honest), skipping schools this account put out in the
+    cooldown window."""
+    if not _autopilot_authed():
+        return ("unauthorized", 401)
+    acct = (request.values.get("account") or "").strip()
+    if not acct:
+        return jsonify(error="account required"), 400
+    dry = request.values.get("dry") == "1"
+    arm = hook_arm_of(acct)
+    with db() as conn:
+        recent = {r["school_slug"] for r in conn.execute(
+            "SELECT school_slug FROM content_queue WHERE IFNULL(posted_account, assigned_account)=? "
+            "AND status IN ('released','posted') AND IFNULL(posted_at, released_at) >= datetime('now', ?)",
+            (acct, f"-{ACCOUNT_SCHOOL_COOLDOWN_DAYS} days")).fetchall()}
+        cands = conn.execute(
+            "SELECT * FROM content_queue WHERE status='released' AND posted_at IS NULL AND assigned_account=? "
+            "ORDER BY released_at ASC, id ASC", (acct,)).fetchall()
+        cands += conn.execute(
+            "SELECT * FROM content_queue WHERE status='pending' AND assigned_account=? "
+            "ORDER BY priority DESC, id ASC", (acct,)).fetchall()
+        if arm:
+            same = [lab for lab, a in _HOOK_ARM_BY_LABEL.items() if a == arm and lab != acct]
+            if same:
+                qs = ",".join("?" * len(same))
+                cands += conn.execute(
+                    f"SELECT * FROM content_queue WHERE status='pending' AND assigned_account IN ({qs}) "
+                    "ORDER BY priority DESC, id ASC LIMIT 50", same).fetchall()
+        pick = next((r for r in cands if r["slide3_type"] == "compare" or r["school_slug"] not in recent), None)
+        if pick is None and cands:
+            pick = cands[0]
+        if pick is None:
+            return jsonify(error="nothing queued for this account"), 404
+        cid = pick["id"]
+        if not dry:
+            conn.execute(
+                "UPDATE content_queue SET status='posted', assigned_account=?, posted_account=?, "
+                "posted_at=CURRENT_TIMESTAMP, released_at=IFNULL(released_at, CURRENT_TIMESTAMP), "
+                "slot=IFNULL(slot, 'instinct') WHERE id=?", (acct, acct, cid))
+            conn.commit()
+        r = conn.execute("SELECT * FROM content_queue WHERE id=?", (cid,)).fetchone()
+    base = "https://candoradmit.com"
+    slides = [f"{base}/content/slide/{cid}/{n}.jpg"
+              for n, k in enumerate(("img1", "img2", "img3", "img4"), 1) if r[k] is not None]
+    slides.append(base + _cta_url(r))
+    return jsonify(id=cid, account=acct, school=r["school_name"], title=r["title_text"],
+                   caption=_tiktok_post_caption(r), slides=slides, dry=dry)
+
+
 _CONTENT_SAVE_JS = (
     '<script>'
     'async function saveCard(btn){var card=btn.closest(".qcard");if(!card)return;'
