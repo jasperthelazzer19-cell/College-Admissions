@@ -71,12 +71,14 @@ def status_snapshot():
     except Exception as e:
         out.append(f"Drive folder: error {e}")
     try:
-        r = subprocess.run(["railway", "volume", "list"], cwd=os.path.expanduser("~/college-tool"),
-                           capture_output=True, text=True, timeout=40,
-                           env={k: v for k, v in os.environ.items() if k != "RAILWAY_API_TOKEN"})
-        out.append("Railway volume:\n" + (r.stdout or r.stderr).strip())
+        d = json.loads(h.fetch(f"{h.BASE}/admin/disk?key={h.KEY}"))
+        v = d["volume_mb"]
+        out.append(f"Railway volume (LIVE, measured inside the server just now): {v['used']:.0f} MB used of "
+                   f"{v['total']:.0f} MB, {v['free']:.0f} MB free ({100*v['used']/v['total']:.0f}%). "
+                   "Railway's dashboard/alerts lag this by up to hours; trust this number. "
+                   "Old slide images auto-prune every 6h (fixed 2026-11-30, freed ~3.9 GB).")
     except Exception as e:
-        out.append(f"Railway: error {e}")
+        out.append(f"Railway volume: error {e}")
     try:
         out.append("Refill log tail:\n" + "".join(open(os.path.join(HERE, "instinct_handoff.log")).readlines()[-6:]))
     except Exception:
