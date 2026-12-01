@@ -462,6 +462,7 @@ def _load_slide_bytes(cid, n, dbval):
 # a carousel that sat in the buffer 13 days and only posted yesterday still gets
 # a full 14 days after it actually went out — never 1.
 SLIDE_RETENTION_DAYS = int(os.environ.get("SLIDE_RETENTION_DAYS", "14"))
+RELEASED_KEEP_DAYS = int(os.environ.get("RELEASED_KEEP_DAYS", "30"))
 
 # Doubles as the traversal guard: only bare "<int>-<1..4>.png" basenames are ever
 # considered, so no "..", no subdirectory, no absolute path can be constructed.
@@ -498,8 +499,13 @@ def _prune_slide_files(days=None, dry=False):
             # it's pending/released, or while its newest timestamp is inside the
             # window. COALESCE order matters: posted_at is the truest "it's out
             # there" stamp, then released_at, with created_at as the floor.
+            # 'released' is protected only for RELEASED_KEEP_DAYS: a release nobody
+            # posted in a month never will be, and protecting all of them forever
+            # (2,135 rows by 2026-11-30) is what filled the volume to 95%.
             keep = {r["id"] for r in conn.execute(
-                "SELECT id FROM content_queue WHERE status IN ('pending','released') "
+                "SELECT id FROM content_queue WHERE status='pending' "
+                "   OR (status='released' AND COALESCE(released_at, created_at) "
+                f"      >= datetime('now','-{RELEASED_KEEP_DAYS} days')) "
                 "   OR COALESCE(posted_at, released_at, created_at) "
                 f"      >= datetime('now','-{days} days')").fetchall()}
             known = {r["id"] for r in conn.execute("SELECT id FROM content_queue").fetchall()}
@@ -20989,18 +20995,11 @@ def admin_disk():
     old_where = ("status IN ('posted','released','skipped') "
                  "AND COALESCE(posted_at, released_at, created_at) < datetime('now', ?) "
                  "AND (img1 IS NOT NULL OR img2 IS NOT NULL OR img3 IS NOT NULL OR img4 IS NOT NULL)")
-    if action == "strip":
-        batch = max(1, min(1000, int(request.args.get("batch", "300"))))
-        with db() as conn:
-            ids = [r["id"] for r in conn.execute(
-                f"SELECT id FROM content_queue WHERE {old_where} ORDER BY id LIMIT ?", (cutoff, batch))]
-            if ids:
-                qs = ",".join("?" * len(ids))
-                conn.execute(f"UPDATE content_queue SET img1=NULL, img2=NULL, img3=NULL, img4=NULL "
-                             f"WHERE id IN ({qs})", ids)
-                conn.commit()
-            left = conn.execute(f"SELECT COUNT(*) c FROM content_queue WHERE {old_where}", (cutoff,)).fetchone()["c"]
-        return jsonify(stripped=len(ids), remaining=left, first=ids[:1], last=ids[-1:])
+    if action in ("prune", "prune-dry"):
+        # Slides live as PNG files (see _prune_slide_files); that's what fills the volume.
+        n, b = _prune_slide_files(dry=(action == "prune-dry"))
+        du = shutil.disk_usage(data_dir)
+        return jsonify(action=action, files=n, mb=round(b / 1e6, 1), free_mb=round(du.free / 1e6, 1))
     files = []
     for root, _, names in os.walk(data_dir):
         for n in names:
@@ -23273,6 +23272,7 @@ def _release_scheduler_loop():
     import time as _t
     _t.sleep(15)                                  # let the server bind first
     next_retry = 0.0
+    next_prune = _t.time() + 600                  # boot already pruned; next in 10 min, then every 6h
     while True:
         try:
             _release_due_batches()
@@ -23286,6 +23286,13 @@ def _release_scheduler_loop():
             except Exception as e:
                 print(" * retry-failed-posts error:", e, flush=True)
             next_retry = _t.time() + 120
+        # Slide files used to be pruned only at boot, i.e. only when we deployed.
+        if _t.time() >= next_prune:
+            try:
+                _prune_slide_files()
+            except Exception as e:
+                print(" * slide prune error:", e, flush=True)
+            next_prune = _t.time() + 6 * 3600
         _t.sleep(30)
 
 
