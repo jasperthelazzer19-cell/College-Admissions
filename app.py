@@ -20970,6 +20970,64 @@ def admin_returning():
 """, title="Returning users — Candor")
 
 
+@app.route("/admin/disk")
+def admin_disk():
+    """Volume triage (2026-11-30, volume hit 95%). Auth: key=CRON_KEY.
+    ?action=report (default): biggest files under the DB's folder + DB page stats +
+      bytes of carousel slide images by age.
+    ?action=strip&days=60&batch=300: NULL the slide images (img1-4) of carousels
+      already posted/released/skipped more than `days` ago, one batch per call.
+      Rows stay (attribution + history); only the pictures go. Frees pages inside
+      the DB for reuse; the file only shrinks after a VACUUM."""
+    if not _autopilot_authed():
+        return ("unauthorized", 401)
+    import shutil
+    action = request.args.get("action", "report")
+    days = max(30, int(request.args.get("days", "60")))
+    data_dir = os.path.dirname(os.path.abspath(DB_PATH))
+    cutoff = f"-{days} days"
+    old_where = ("status IN ('posted','released','skipped') "
+                 "AND COALESCE(posted_at, released_at, created_at) < datetime('now', ?) "
+                 "AND (img1 IS NOT NULL OR img2 IS NOT NULL OR img3 IS NOT NULL OR img4 IS NOT NULL)")
+    if action == "strip":
+        batch = max(1, min(1000, int(request.args.get("batch", "300"))))
+        with db() as conn:
+            ids = [r["id"] for r in conn.execute(
+                f"SELECT id FROM content_queue WHERE {old_where} ORDER BY id LIMIT ?", (cutoff, batch))]
+            if ids:
+                qs = ",".join("?" * len(ids))
+                conn.execute(f"UPDATE content_queue SET img1=NULL, img2=NULL, img3=NULL, img4=NULL "
+                             f"WHERE id IN ({qs})", ids)
+                conn.commit()
+            left = conn.execute(f"SELECT COUNT(*) c FROM content_queue WHERE {old_where}", (cutoff,)).fetchone()["c"]
+        return jsonify(stripped=len(ids), remaining=left, first=ids[:1], last=ids[-1:])
+    files = []
+    for root, _, names in os.walk(data_dir):
+        for n in names:
+            p = os.path.join(root, n)
+            try:
+                files.append((os.path.getsize(p), os.path.relpath(p, data_dir)))
+            except OSError:
+                pass
+    files.sort(reverse=True)
+    du = shutil.disk_usage(data_dir)
+    with db() as conn:
+        ps = conn.execute("PRAGMA page_size").fetchone()[0]
+        pc = conn.execute("PRAGMA page_count").fetchone()[0]
+        fl = conn.execute("PRAGMA freelist_count").fetchone()[0]
+        img_sql = ("SUM(IFNULL(length(img1),0)+IFNULL(length(img2),0)+IFNULL(length(img3),0)+IFNULL(length(img4),0))")
+        tot = conn.execute(f"SELECT COUNT(*) n, {img_sql} b FROM content_queue").fetchone()
+        old = conn.execute(f"SELECT COUNT(*) n, {img_sql} b FROM content_queue WHERE {old_where}",
+                           (cutoff,)).fetchone()
+    mb = lambda b: round((b or 0) / 1e6, 1)
+    return jsonify(
+        volume_mb=dict(total=mb(du.total), used=mb(du.used), free=mb(du.free)),
+        biggest_files_mb=[[mb(s), n] for s, n in files[:15]],
+        db_mb=mb(ps * pc), db_free_pages_mb=mb(ps * fl),
+        carousel_images=dict(rows=tot["n"], mb=mb(tot["b"])),
+        strippable=dict(days=days, rows=old["n"], mb=mb(old["b"])))
+
+
 @app.route("/admin/stats")
 def admin_stats():
     """Live activity dashboard. Pulls from existing DB tables."""
