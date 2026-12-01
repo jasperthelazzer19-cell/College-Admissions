@@ -15569,6 +15569,10 @@ def content_handoff_claim():
                 cands += conn.execute(
                     f"SELECT * FROM content_queue WHERE status='pending' AND assigned_account IN ({qs}) "
                     "ORDER BY priority DESC, id ASC LIMIT 50", same).fetchall()
+        # Last resort: anything pending (the buffer is sized for ~6/day across all
+        # accounts; Instinct posts 4/day on 3, so its own share runs dry).
+        cands += conn.execute(
+            "SELECT * FROM content_queue WHERE status='pending' ORDER BY priority DESC, id ASC LIMIT 50").fetchall()
         pick = next((r for r in cands if r["slide3_type"] == "compare" or r["school_slug"] not in recent), None)
         if pick is None and cands:
             pick = cands[0]
