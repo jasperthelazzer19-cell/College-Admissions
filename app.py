@@ -15557,7 +15557,8 @@ def content_handoff_claim():
             (acct, f"-{ACCOUNT_SCHOOL_COOLDOWN_DAYS} days")).fetchall()}
         cands = conn.execute(
             "SELECT * FROM content_queue WHERE status='released' AND posted_at IS NULL AND assigned_account=? "
-            "ORDER BY released_at ASC, id ASC", (acct,)).fetchall()
+            "AND released_at >= datetime('now', '-2 days') "   # older releases are stale backlog
+            "ORDER BY released_at DESC, id DESC", (acct,)).fetchall()
         cands += conn.execute(
             "SELECT * FROM content_queue WHERE status='pending' AND assigned_account=? "
             "ORDER BY priority DESC, id ASC", (acct,)).fetchall()
