@@ -168,6 +168,7 @@ def main():
             log("Q", rowid, q[:200])
             ans = ask_claude(q, thread(max(0, rowid - 200), limit=12), st)
             json.dump(st, open(STATE, "w"))
+            ans = re.sub(r"^\s*(Claude:\s*)+", "", ans)
             h.text_instinct("Claude: " + ans[:1500])
             st["replies"].append(time.time())
             log("A", ans[:200].replace("\n", " "))
