@@ -191,3 +191,20 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+_MARK_READ = '''on run argv
+ tell application "System Events" to set prev to name of first application process whose frontmost is true
+ open location ("imessage://" & (item 1 of argv))
+ delay 1.2
+ tell application "System Events" to set visible of process "Messages" to false
+ if prev is not "Messages" then tell application prev to activate
+end run'''
+
+
+def mark_thread_read():
+    """Messages has no 'mark read' API: flash the Instinct chat open, then hide Messages and hand focus back."""
+    try:
+        subprocess.run(["osascript", "-e", _MARK_READ, INSTINCT_NUMBER], timeout=20)
+    except Exception:
+        pass

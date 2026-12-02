@@ -175,6 +175,7 @@ def main():
                 log("rate limit, skipped", rowid); continue
             q = ("[from JASPER himself] " if me else "") + re.sub(r"@claude\b[:,]?\s*", "", text, count=1, flags=re.I).strip()
             log("Q", rowid, q[:200])
+            h.mark_thread_read()
             ans = ask_claude(q, thread(max(0, rowid - 200), limit=12), st)
             json.dump(st, open(STATE, "w"))
             ans = re.sub(r"^\s*(Claude:\s*)+", "", ans)
