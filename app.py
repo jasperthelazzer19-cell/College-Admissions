@@ -9020,6 +9020,7 @@ def chances_html(slug):
   </ul>
   <p class="muted" style="font-size:.82em;margin-top:8px"><i>tldr: a high-confidence "5-12%" means probably 5-12%. A low-confidence "5-12%" means the real range could be 2-25%.</i></p>
 </details>
+{_list_nudge_html(uid, r['slug'], r)}
 {_upsell}
 <p style="margin-top:18px"><a class="btn btn-light" href="/profile">Edit profile</a> <a class="btn btn-light" href="/college/{r['slug']}/improve">Get tailored advice for {r['school']} &rarr;</a></p>
 """, title=f"Your chances at {r['school']} — Candor")
@@ -20111,6 +20112,157 @@ def run_deadline_nudges():
             except Exception as e:
                 print(f"deadline nudge error (u{u['id']} {it['slug']}): {e}")
     return sent
+
+
+# ── "Your list is incomplete" email (2026-12-01) ────────────────────────────
+# Users 3-30 days old who've run odds on fewer than 5 schools get ONE email
+# nudging them to finish a 5-school list. OFF unless CANDOR_NUDGE_EMAIL=1.
+# Dry run: /admin/list-nudges?key=CRON_KEY. Send: /cron/list-nudges?key=CRON_KEY.
+_NUDGE_DEMO_UIDS = (181, 38, 9101, 9102, 9103, 9104, 9105)
+
+
+def _ensure_nudge_tables(conn):
+    conn.execute("CREATE TABLE IF NOT EXISTS list_nudges (user_id INTEGER PRIMARY KEY, "
+                 "sent_at TEXT DEFAULT CURRENT_TIMESTAMP)")
+    try:
+        conn.execute("ALTER TABLE users ADD COLUMN email_opt_out INTEGER DEFAULT 0")
+    except Exception:
+        pass
+
+
+def _incomplete_list_candidates(conn, limit=500):
+    _ensure_nudge_tables(conn)
+    ph = ",".join("?" * len(_NUDGE_DEMO_UIDS))
+    return conn.execute(
+        f"""SELECT u.id, u.email, COUNT(DISTINCT s.college_slug) n,
+                   (SELECT college_slug FROM saved_chances WHERE user_id=u.id ORDER BY computed_at DESC LIMIT 1) last_slug
+            FROM users u LEFT JOIN saved_chances s ON s.user_id=u.id
+            WHERE u.email IS NOT NULL AND u.email != ''
+              AND COALESCE(u.email_opt_out,0)=0
+              AND COALESCE(u.is_paid,0)=0 AND COALESCE(u.unlimited,0)=0
+              AND u.created_at <= datetime('now','-3 days') AND u.created_at >= datetime('now','-30 days')
+              AND u.id NOT IN ({ph})
+              AND u.id NOT IN (SELECT user_id FROM list_nudges)
+            GROUP BY u.id HAVING n < 5 ORDER BY u.id LIMIT ?""",
+        (*_NUDGE_DEMO_UIDS, limit)).fetchall()
+
+
+def _email_stop_token(uid):
+    import hmac, hashlib
+    return hmac.new((app.secret_key or "x").encode() if isinstance(app.secret_key, str) else (app.secret_key or b"x"),
+                    f"stop:{uid}".encode(), hashlib.sha256).hexdigest()[:20]
+
+
+@app.route("/email/stop")
+def email_stop():
+    import hmac
+    try:
+        uid = int(request.args.get("u") or 0)
+    except ValueError:
+        uid = 0
+    if not uid or not hmac.compare_digest(request.args.get("t") or "", _email_stop_token(uid)):
+        abort(404)
+    with db() as conn:
+        _ensure_nudge_tables(conn)
+        conn.execute("UPDATE users SET email_opt_out=1 WHERE id=?", (uid,))
+        conn.commit()
+    return _page('<div class="card"><h2 style="margin-top:0">Done.</h2><p class="muted">You won\'t get '
+                 'these emails from Candor anymore.</p></div>', title="Unsubscribed — Candor")
+
+
+def _incomplete_list_email_html(row):
+    n = row["n"] or 0
+    last = COLLEGES_BY_SLUG.get(row["last_slug"] or "", {}).get("name") if row["last_slug"] else None
+    have = (f"You've checked your odds at {n} school{'s' if n != 1 else ''}"
+            + (f", most recently {last}." if last else ".")) if n else "You haven't checked your odds at any school yet."
+    stop = f"https://candoradmit.com/email/stop?u={row['id']}&t={_email_stop_token(row['id'])}"
+    url = "https://candoradmit.com/rankings/my-fit?utm_source=email&utm_medium=nudge&utm_campaign=incomplete_list"
+    return f"""<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;color:#0a131c">
+  <h2 style="margin:0 0 8px">Your college list isn't done yet</h2>
+  <p style="color:#4b5563;margin:0 0 10px">{have} A real list has reaches, targets and safeties, so one number doesn't tell you much.</p>
+  <p style="color:#4b5563;margin:0 0 16px">Your first 5 schools are free. See which ones fit you best, then check your odds side by side.</p>
+  <a href="{url}" style="display:inline-block;background:#0f766e;color:#fff;text-decoration:none;padding:10px 20px;border-radius:8px;font-weight:600">Find my best-fit schools →</a>
+  <p style="color:#9ca3af;font-size:12px;margin:18px 0 0">You're getting this once because you signed up for Candor.
+     <a href="{stop}" style="color:#9ca3af">Don't email me</a>.</p>
+</div>"""
+
+
+@app.route("/admin/list-nudges")
+def admin_list_nudges():
+    """Dry run: who WOULD get the incomplete-list email right now. Never sends."""
+    if not (_is_creator() or _autopilot_authed()):
+        abort(404)
+    with db() as conn:
+        rows = _incomplete_list_candidates(conn)
+    def mask(e):
+        a, _, d = (e or "").partition("@")
+        return (a[:2] + "***@" + d) if d else "***"
+    return jsonify(enabled=os.environ.get("CANDOR_NUDGE_EMAIL") == "1", would_send=len(rows),
+                   sample=[{"id": r["id"], "email": mask(r["email"]), "schools": r["n"], "last": r["last_slug"]}
+                           for r in rows[:50]],
+                   preview_html=_incomplete_list_email_html(rows[0]) if rows else None)
+
+
+@app.route("/cron/list-nudges")
+def cron_list_nudges():
+    if not _key_eq(request.args.get("key"), CRON_KEY):
+        return ("unauthorized", 401)
+    if os.environ.get("CANDOR_NUDGE_EMAIL") != "1":
+        return ("off: set CANDOR_NUDGE_EMAIL=1 to enable (dry run at /admin/list-nudges)", 200)
+    sent = 0
+    with db() as conn:
+        rows = _incomplete_list_candidates(conn, limit=int(os.environ.get("NUDGE_DAILY_MAX", "100")))
+    for r in rows:
+        try:
+            with db() as conn:
+                cur = conn.execute("INSERT OR IGNORE INTO list_nudges (user_id) VALUES (?)", (r["id"],))
+                conn.commit()
+            if cur.rowcount and _send_email(r["email"], "Your college list isn't done yet",
+                                            _incomplete_list_email_html(r)):
+                sent += 1
+        except Exception as e:
+            print(f"list nudge error u{r['id']}: {e}")
+    return (f"sent {sent} list nudge email(s)", 200)
+
+
+def _list_nudge_html(uid, slug, r):
+    """In-app nudge after a user's 2nd school: build a 5-school list, quick-add picks."""
+    try:
+        with db() as conn:
+            done = [x[0] for x in conn.execute(
+                "SELECT DISTINCT college_slug FROM saved_chances WHERE user_id=?", (uid,)).fetchall()]
+            pop = [x[0] for x in conn.execute(
+                "SELECT college_slug, COUNT(*) c FROM calc_runs WHERE ts >= datetime('now','-90 days') "
+                "GROUP BY college_slug ORDER BY c DESC LIMIT 120").fetchall()]
+    except Exception:
+        return ""
+    n = len(set(done))
+    if n < 2 or n >= 5:
+        return ""
+    here = merged_school(COLLEGES_BY_SLUG[slug]).get("accept") or 0.3
+    pool = [s for s in pop if s in COLLEGES_BY_SLUG and s not in done]
+    def acc(s):
+        try:
+            return merged_school(COLLEGES_BY_SLUG[s]).get("accept") or 0.5
+        except Exception:
+            return 0.5
+    harder = [s for s in pool if acc(s) < here * 0.8][:2]
+    easier = [s for s in pool if acc(s) > here * 1.5][:2]
+    picks = harder + easier
+    picks += [s for s in pool if s not in picks][:max(0, 4 - len(picks))]
+    if not picks:
+        return ""
+    chips = "".join(f'<a class="btn btn-light btn-sm" style="margin:4px 6px 0 0" href="/chances/{s}">+ {COLLEGES_BY_SLUG[s]["name"]}</a>'
+                    for s in picks)
+    u = current_user() or {}
+    free = not (u.get("is_paid") or u.get("unlimited"))
+    head = (f"You've checked {n} of your 5 free schools." if free else f"You've checked {n} schools.")
+    return f"""<div class="card" style="margin-top:18px;border:1px solid rgba(90,162,255,.3)">
+  <div style="font-size:.74em;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:#5aa2ff;margin-bottom:6px">Compare your top 5</div>
+  <h3 style="margin:0 0 6px">{head} One number isn't a list.</h3>
+  <p class="muted" style="margin:0 0 8px;line-height:1.5">A balanced list has a couple of reaches and a couple of schools you're likely to get into. Popular picks to check next:</p>
+  <div>{chips}</div>
+</div>"""
 
 
 @app.route("/cron/deadline-nudges")
