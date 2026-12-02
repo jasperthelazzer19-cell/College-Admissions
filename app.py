@@ -5940,6 +5940,18 @@ def init_db():
             user_agent TEXT
         )""")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_link_clicks_slug ON link_clicks(slug, ts)")
+        # First-touch campaign attribution per browser (2026-12-01). Written the
+        # first time a visitor lands with utm_* params; copied onto users.signup_src
+        # at signup so signups can be counted per TikTok account / carousel.
+        conn.execute("""CREATE TABLE IF NOT EXISTS attribution (
+            visitor_id TEXT PRIMARY KEY,
+            ts TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            source TEXT, medium TEXT, campaign TEXT, content TEXT, landing TEXT
+        )""")
+        try:
+            conn.execute("ALTER TABLE users ADD COLUMN signup_src TEXT")
+        except Exception:
+            pass  # column already exists
         # Store the user-agent so single-pageview visitors can be counted (real
         # human) while bots are excluded by UA — no need for the 2+ heuristic on
         # new data. Legacy rows keep user_agent NULL.
@@ -11255,9 +11267,32 @@ def _log_page_visit():
         with db() as conn:
             conn.execute("INSERT INTO page_visits(visitor_id, user_id, path, user_agent) VALUES(?,?,?,?)",
                          (vid, uid, p, ua[:300]))
+            _src = request.args.get("utm_source")
+            if _src:   # first touch wins: INSERT OR IGNORE on visitor_id
+                conn.execute(
+                    "INSERT OR IGNORE INTO attribution(visitor_id, source, medium, campaign, content, landing) "
+                    "VALUES(?,?,?,?,?,?)",
+                    (vid, _src[:60], (request.args.get("utm_medium") or "")[:60],
+                     (request.args.get("utm_campaign") or "")[:80],
+                     (request.args.get("utm_content") or "")[:80], p[:200]))
             conn.commit()
     except Exception:
         pass  # logging must never break a request
+
+
+def _signup_src_for_request(conn):
+    """'source/medium/campaign/content' for this browser's first campaign touch, or None."""
+    vid = request.cookies.get("cv_id")
+    if not vid:
+        return None
+    try:
+        r = conn.execute("SELECT source, medium, campaign, content FROM attribution WHERE visitor_id=?",
+                         (vid,)).fetchone()
+    except Exception:
+        return None
+    if not r:
+        return None
+    return "/".join((x or "") for x in (r["source"], r["medium"], r["campaign"], r["content"]))[:300]
 
 @app.route("/api/beacon", methods=["POST"])
 @_csrf_exempt
@@ -12562,8 +12597,8 @@ def signup_page():
                 else:
                     h, salt = hash_password(password)
                     cur = conn.execute(
-                        "INSERT INTO users (email, password_hash, password_salt, terms_accepted_at) "
-                        "VALUES (?,?,?,CURRENT_TIMESTAMP)", (email, h, salt))
+                        "INSERT INTO users (email, password_hash, password_salt, terms_accepted_at, signup_src) "
+                        "VALUES (?,?,?,CURRENT_TIMESTAMP,?)", (email, h, salt, _signup_src_for_request(conn)))
                     conn.commit()
                     session.permanent = True
                     session["user_id"] = cur.lastrowid
@@ -16566,6 +16601,60 @@ def go_link(slug):
     except Exception as e:
         print("link click log:", e)
     return redirect(target, code=302)
+
+
+# ── TikTok attribution links (2026-12-01) ──────────────────────────────────
+# Bio link per account: candoradmit.com/tt/<code> -> homepage tagged with the
+# account, so /admin/attribution can count visits + signups per account.
+# Short school links: candoradmit.com/<slug> (e.g. /nyu) -> that school's page,
+# tagged as coming from a slide. Typed links can't carry the account, so
+# per-account numbers come from the bio links.
+_TT_BIO = {"com": "candoradmit.com", "19": "candoradmit19", "main": "candoradmit"}
+
+
+@app.route("/tt/<code>")
+def tt_bio_link(code):
+    acct = _TT_BIO.get(code)
+    if not acct:
+        return redirect("/?utm_source=tiktok&utm_medium=bio", code=302)
+    return redirect(f"/?utm_source=tiktok&utm_medium=bio&utm_campaign={acct}", code=302)
+
+
+@app.route("/<slug>")
+def short_school_link(slug):
+    s = (slug or "").lower()
+    if s not in COLLEGES_BY_SLUG:
+        abort(404)
+    return redirect(f"/college/{s}?utm_source=tiktok&utm_medium=slide&utm_campaign={s}", code=302)
+
+
+@app.route("/admin/attribution")
+def admin_attribution():
+    """Visits and signups by first-touch campaign, last 30 days."""
+    if not (_is_creator() or _autopilot_authed()):
+        abort(404)
+    with db() as conn:
+        visits = conn.execute(
+            "SELECT source, medium, campaign, COUNT(*) n FROM attribution "
+            "WHERE ts >= datetime('now','-30 days') GROUP BY 1,2,3 ORDER BY n DESC").fetchall()
+        signups = conn.execute(
+            "SELECT signup_src, COUNT(*) n FROM users WHERE signup_src IS NOT NULL "
+            "AND created_at >= datetime('now','-30 days') GROUP BY 1 ORDER BY n DESC").fetchall()
+    if request.args.get("format") == "json":
+        return jsonify(visits=[dict(r) for r in visits], signups=[dict(r) for r in signups])
+    from html import escape as _html_escape
+    v = "".join(f"<tr><td>{_html_escape(r['source'] or '')}</td><td>{_html_escape(r['medium'] or '')}</td>"
+                f"<td>{_html_escape(r['campaign'] or '')}</td><td><b>{r['n']}</b></td></tr>" for r in visits)
+    s = "".join(f"<tr><td>{_html_escape(r['signup_src'] or '')}</td><td><b>{r['n']}</b></td></tr>" for r in signups)
+    html = ("<html><body style='font-family:system-ui;background:#0a131c;color:#e9eef5;max-width:720px;"
+            "margin:0 auto;padding:32px 18px'><h1>Attribution, last 30 days</h1>"
+            "<h3>New visitors by first campaign touch</h3><table style='width:100%'>"
+            "<tr style='color:#7c8aa0;text-align:left'><th>Source</th><th>Medium</th><th>Campaign</th><th>Visitors</th></tr>"
+            + (v or "<tr><td colspan=4>None yet.</td></tr>") +
+            "</table><h3>Signups by source</h3><table style='width:100%'>"
+            "<tr style='color:#7c8aa0;text-align:left'><th>source/medium/campaign/content</th><th>Signups</th></tr>"
+            + (s or "<tr><td colspan=2>None yet.</td></tr>") + "</table></body></html>")
+    return Response(html, mimetype="text/html")
 
 
 @app.route("/admin/link-clicks")
