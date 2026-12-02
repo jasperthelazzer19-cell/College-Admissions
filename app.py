@@ -7213,7 +7213,7 @@ def _nav(safe=False):
             return NAV_CONTENT.replace("__CSRF__", csrf_input())
         cta = "" if bool(user.get("is_paid")) else NAV_UPGRADE_BTN
         return NAV.replace("__UPGRADE_CTA__", cta).replace("__USER_LINKS__",
-            f'<a href="/profile">Profile</a> <form method="post" action="/logout" style="display:inline">{csrf_input()}<button type="submit" class="navlink-btn" style="background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer">Logout</button></form> <span class="muted" style="font-size:.85em">{user["email"]}</span>')
+            f'<a href="/wrapped" style="color:#5fc9b6;font-weight:700">2026 Wrapped</a> <a href="/profile">Profile</a> <form method="post" action="/logout" style="display:inline">{csrf_input()}<button type="submit" class="navlink-btn" style="background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer">Logout</button></form> <span class="muted" style="font-size:.85em">{user["email"]}</span>')
     return NAV.replace("__UPGRADE_CTA__", "").replace("__USER_LINKS__", '<a href="/login">Login</a> <a href="/signup" class="btn btn-primary btn-sm">Sign up</a>')
 
 
@@ -16770,6 +16770,182 @@ function go(){{var v=document.getElementById('dq-in').value.trim();var s=DQ[v];
 </script>"""
     return _page(body, title=("Rejected ED? What to do before January 1 — Candor" if rejected
                                else "Deferred? What to do before January 1 — Candor"))
+
+
+# ── Candor Wrapped 2026 (2026-12-02) ─────────────────────────────────────────
+# Spotify-Wrapped-style recap of the signed-in user's OWN season: schools checked,
+# list shape, most-checked school, best odds (an estimate), rounds, and a share
+# card. Reads only this user's rows. Free for everyone: it's a growth loop, not a
+# premium feature. Never says "most likely"; odds are always labelled estimates.
+def _wrapped_data(uid):
+    with db() as conn:
+        rows = conn.execute(
+            "SELECT college_slug, tier, odds_low, odds_high, application_round, computed_at "
+            "FROM saved_chances WHERE user_id=? ORDER BY computed_at DESC", (uid,)).fetchall()
+        runs = conn.execute(
+            "SELECT college_slug, COUNT(*) n, MAX(ts) last FROM calc_runs WHERE user_id=? "
+            "GROUP BY college_slug ORDER BY n DESC, last DESC", (uid,)).fetchall()
+    latest = {}
+    for r in rows:                       # newest row per school wins
+        latest.setdefault(r["college_slug"], dict(r))
+    slugs = set(latest) | {r["college_slug"] for r in runs}
+    slugs = {s for s in slugs if s in COLLEGES_BY_SLUG}
+
+    def name(s):
+        return (COLLEGES_BY_SLUG.get(s) or {}).get("name") or s
+
+    shape = {"reach": 0, "target": 0, "safety": 0}
+    for r in latest.values():
+        t = (r.get("tier") or "").lower()
+        if t in ("dream", "reach", "hard reach"):
+            shape["reach"] += 1
+        elif t in ("target", "match"):
+            shape["target"] += 1
+        elif t in ("safety", "likely"):
+            shape["safety"] += 1
+    top = next((r for r in runs if r["college_slug"] in COLLEGES_BY_SLUG), None)
+    top_slug = top["college_slug"] if top else (next(iter(latest)) if latest else None)
+    best = None
+    for s, r in latest.items():
+        if r.get("odds_high") is None:
+            continue
+        if best is None or (r["odds_high"], r.get("odds_low") or 0) > (best["odds_high"], best.get("odds_low") or 0):
+            best = dict(r, slug=s)
+    rounds = {}
+    for r in latest.values():
+        rd = (r.get("application_round") or "").strip().upper()
+        if rd in ("ED", "ED1", "ED I", "ED2", "ED II", "EA", "REA", "SCEA", "RD"):
+            key = "ED" if rd.startswith("ED") else ("EA" if "EA" in rd else "RD")
+            rounds[key] = rounds.get(key, 0) + 1
+    return {
+        "n": len(slugs),
+        "shape": shape,
+        "top": {"slug": top_slug, "name": name(top_slug), "runs": (top["n"] if top else 1)} if top_slug else None,
+        "best": {"slug": best["slug"], "name": name(best["slug"]),
+                 "odds": f"{best.get('odds_low')}–{best['odds_high']}%"} if best else None,
+        "rounds": rounds,
+    }
+
+
+@app.route("/wrapped")
+def wrapped_page():
+    from html import escape as _esc
+    import json as _json
+    user = current_user()
+    css = """<style>
+.wr{position:fixed;inset:0;z-index:50;background:#050b13;color:#e9eef5;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+.wr .bars{position:absolute;top:14px;left:14px;right:14px;display:flex;gap:5px;z-index:3}
+.wr .bars i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.22);overflow:hidden}
+.wr .bars i b{display:block;height:100%;width:0;background:#e9eef5}
+.wr .bars i.done b{width:100%}.wr .bars i.on b{animation:wrfill 6s linear forwards}
+@keyframes wrfill{to{width:100%}}
+.wr .x{position:absolute;top:26px;right:18px;z-index:4;color:#e9eef5;text-decoration:none;font-size:26px;opacity:.7}
+.wr .sl{position:absolute;inset:0;display:none;flex-direction:column;justify-content:center;padding:70px 30px 60px;max-width:520px;margin:0 auto}
+.wr .sl.on{display:flex}
+.wr .sl>*{opacity:0;transform:translateY(18px);animation:wrin .6s cubic-bezier(.2,.8,.2,1) forwards}
+.wr .sl>*:nth-child(2){animation-delay:.18s}.wr .sl>*:nth-child(3){animation-delay:.36s}.wr .sl>*:nth-child(4){animation-delay:.54s}.wr .sl>*:nth-child(5){animation-delay:.72s}
+@keyframes wrin{to{opacity:1;transform:none}}
+.wr .k{color:#5fc9b6;font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:14px}
+.wr h2{font-size:40px;line-height:1.08;font-weight:800;margin:12px 0}
+.wr .big{font-size:112px;font-weight:900;line-height:1;color:#5fc9b6;margin:6px 0}
+.wr .mid{font-size:52px;font-weight:900;line-height:1.05;color:#5aa2ff;margin:8px 0}
+.wr p{color:#a9b4c2;font-size:17px;line-height:1.45;margin:8px 0}
+.wr .rw{display:flex;gap:12px;margin-top:14px}
+.wr .rw div{flex:1;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:16px 8px;text-align:center}
+.wr .rw b{display:block;font-size:42px;font-weight:900}.wr .rw span{font-size:13px;color:#a9b4c2;text-transform:uppercase;letter-spacing:.06em}
+.wr .s0{background:radial-gradient(120% 80% at 20% 10%,#103a3a 0,#050b13 60%)}
+.wr .s1{background:radial-gradient(120% 80% at 80% 0%,#0f2a4a 0,#050b13 60%)}
+.wr .s2{background:radial-gradient(120% 80% at 50% 100%,#1b2350 0,#050b13 60%)}
+.wr .s3{background:radial-gradient(120% 80% at 0% 50%,#3a1830 0,#050b13 60%)}
+.wr .s4{background:radial-gradient(120% 80% at 100% 100%,#0e3a2c 0,#050b13 60%)}
+.wr .s5{background:radial-gradient(120% 80% at 50% 0%,#2e2a10 0,#050b13 60%)}
+.wr .s6{background:radial-gradient(120% 80% at 50% 50%,#0c3340 0,#050b13 65%)}
+.wr .btnw{display:inline-block;margin-top:18px;padding:15px 22px;border-radius:999px;background:#5fc9b6;color:#04121a;font-weight:800;text-decoration:none;border:0;font-size:17px;cursor:pointer}
+.wr .btnw.ghost{background:transparent;color:#e9eef5;border:1px solid rgba(255,255,255,.3)}
+.wr .tap{position:absolute;bottom:22px;left:0;right:0;text-align:center;color:#6b7686;font-size:13px}
+.wr .est{font-size:13px;color:#6b7686}
+</style>"""
+    if not user:
+        session["next_url"] = "/wrapped"      # land back here after login/signup
+        body = css + """<div class="wr"><div class="sl on s0">
+<div class="k">Candor · 2026</div><h2>Your college season, wrapped.</h2>
+<p>Every school you checked, your reach/target/safety mix, and where your odds look best, in one recap you can share.</p>
+<div><a class="btnw" href="/signup?utm_source=wrapped&utm_medium=teaser">Get my Wrapped, free</a>
+<a class="btnw ghost" href="/login" style="margin-left:8px">Log in</a></div></div></div>"""
+        return _page(body, title="Your 2026 College Wrapped — Candor")
+    d = _wrapped_data(user["id"])
+    E = lambda x: _esc(str(x))
+    slides = [f"""<div class="sl s0"><div class="k">Candor Wrapped · 2026</div>
+<h2>Your 2026 college season, wrapped.</h2><p>Tap to see how your list came together.</p></div>"""]
+    if d["n"] < 2:
+        slides.append(f"""<div class="sl s1"><div class="k">Almost there</div>
+<h2>Check a few more schools to unlock your Wrapped.</h2>
+<p>You've checked {d['n']} so far. Two or more and your recap fills in.</p>
+<div><a class="btnw" href="/colleges">Check a school</a></div></div>""")
+    else:
+        sh = d["shape"]
+        slides.append(f"""<div class="sl s1"><div class="k">This season you checked</div>
+<div class="big">{d['n']}</div><h2>schools</h2><p>That's {d['n']} different places you pictured yourself.</p></div>""")
+        if sum(sh.values()):
+            slides.append(f"""<div class="sl s2"><div class="k">Your list's shape</div>
+<h2>Here's how it balances out.</h2>
+<div class="rw"><div><b style="color:#ff8f8f">{sh['reach']}</b><span>Reach</span></div>
+<div><b style="color:#5aa2ff">{sh['target']}</b><span>Target</span></div>
+<div><b style="color:#5fc9b6">{sh['safety']}</b><span>Safety</span></div></div>
+<p>{'A balanced list. Nice.' if sh['reach'] and sh['target'] and sh['safety'] else 'Every list has a gap or two. Worth a second look before deadlines.'}</p></div>""")
+        if d["top"]:
+            t = d["top"]
+            slides.append(f"""<div class="sl s3"><div class="k">Your most-checked school</div>
+<div class="mid">{E(t['name'])}</div>
+<p>{'You came back to it ' + str(t['runs']) + ' times.' if t['runs'] > 1 else 'The one you kept thinking about.'}</p></div>""")
+        if d["best"]:
+            b = d["best"]
+            slides.append(f"""<div class="sl s4"><div class="k">Your best odds</div>
+<div class="mid">{E(b['name'])}</div><div class="big" style="font-size:76px">{E(b['odds'])}</div>
+<p class="est">Candor's estimate from the school's own Common Data Set. Not a promise.</p></div>""")
+        if d["rounds"]:
+            parts = " · ".join(f"{v} {k}" for k, v in sorted(d["rounds"].items()))
+            slides.append(f"""<div class="sl s5"><div class="k">Your round strategy</div>
+<div class="mid">{E(parts)}</div><p>Early or regular, you planned it out.</p></div>""")
+        slides.append("""<div class="sl s6"><div class="k">That's a wrap</div>
+<h2>Share your season.</h2><p>Your card shows your own stats only.</p>
+<div><button class="btnw" id="wrShare" type="button">&#8679; Share my Wrapped</button></div>
+<div><a class="btnw ghost" href="/colleges">Keep checking schools</a></div></div>""")
+    share = _json.dumps({
+        "n": d["n"], "shape": d["shape"],
+        "top": d["top"]["name"] if d["top"] else "",
+        "best": (d["best"]["name"] + " " + d["best"]["odds"]) if d["best"] else "",
+        "url": "https://candoradmit.com/wrapped?utm_source=share&utm_medium=wrapped_card&utm_campaign=wrapped2026",
+    }).replace("</", "<\\/")
+    nb = len(slides)
+    bars = "".join("<i><b></b></i>" for _ in range(nb))
+    js = """<script>(function(){
+var S=[].slice.call(document.querySelectorAll('.wr .sl')),B=[].slice.call(document.querySelectorAll('.wr .bars i')),k=0,T;
+function show(i){k=Math.max(0,Math.min(S.length-1,i));S.forEach(function(s,j){s.classList.toggle('on',j===k);});
+ B.forEach(function(b,j){b.className=j<k?'done':(j===k?'on':'');});clearTimeout(T);if(k<S.length-1)T=setTimeout(function(){show(k+1);},6000);}
+document.querySelector('.wr').addEventListener('click',function(e){if(e.target.closest('a,button'))return;
+ if(e.clientX<window.innerWidth*0.3)show(k-1);else show(k+1);});
+show(0);
+var D=__DATA__,btn=document.getElementById('wrShare');if(!btn)return;
+function fit(x,t,sz,F){do{x.font='800 '+sz+'px '+F;sz-=2;}while(x.measureText(t).width>980&&sz>28);}
+function draw(){var c=document.createElement('canvas');c.width=1080;c.height=1920;var x=c.getContext('2d'),F='-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif';
+ var g=x.createRadialGradient(540,500,50,540,900,1300);g.addColorStop(0,'#0f3a3a');g.addColorStop(1,'#050b13');x.fillStyle=g;x.fillRect(0,0,1080,1920);
+ x.textAlign='center';x.fillStyle='#5fc9b6';x.font='700 44px '+F;x.fillText('MY 2026 COLLEGE WRAPPED',540,300);
+ x.fillStyle='#5fc9b6';x.font='900 300px '+F;x.fillText(String(D.n),540,640);x.fillStyle='#e9eef5';x.font='800 70px '+F;x.fillText('schools checked',540,740);
+ var sh=D.shape,cols=[['Reach',sh.reach,'#ff8f8f'],['Target',sh.target,'#5aa2ff'],['Safety',sh.safety,'#5fc9b6']];
+ cols.forEach(function(c,i){var cx=220+i*320;x.fillStyle='rgba(255,255,255,.06)';x.fillRect(cx-140,840,280,230);x.fillStyle=c[2];x.font='900 110px '+F;x.fillText(String(c[1]),cx,980);x.fillStyle='#a9b4c2';x.font='600 36px '+F;x.fillText(c[0].toUpperCase(),cx,1040);});
+ var y=1210;if(D.top){x.fillStyle='#a9b4c2';x.font='600 38px '+F;x.fillText('MOST-CHECKED',540,y);x.fillStyle='#e9eef5';fit(x,D.top,64,F);x.fillText(D.top,540,y+80);y+=190;}
+ if(D.best){x.fillStyle='#a9b4c2';x.font='600 38px '+F;x.fillText('BEST ODDS (ESTIMATE)',540,y);x.fillStyle='#5aa2ff';fit(x,D.best,58,F);x.fillText(D.best,540,y+78);}
+ x.fillStyle='#e9eef5';x.font='700 52px '+F;x.fillText("What's yours?",540,1700);x.fillStyle='#5fc9b6';x.font='800 58px '+F;x.fillText('candoradmit.com/wrapped',540,1790);return c;}
+btn.addEventListener('click',function(){draw().toBlob(function(blob){var f=new File([blob],'my-2026-college-wrapped.png',{type:'image/png'}),txt='My 2026 college season, wrapped. Get yours: '+D.url;
+ try{navigator.sendBeacon('/api/beacon','/share/wrapped');}catch(e){}
+ if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],text:txt}).catch(function(){});return;}
+ var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;document.body.appendChild(a);a.click();a.remove();
+ if(navigator.clipboard){navigator.clipboard.writeText(D.url).catch(function(){});}btn.textContent='Saved. Link copied too';},'image/png');});
+})();</script>""".replace("__DATA__", share)
+    body = css + f'<div class="wr"><div class="bars">{bars}</div><a class="x" href="/colleges" aria-label="Close">&times;</a>' \
+        + "".join(slides) + '<div class="tap">Tap to continue</div></div>' + js
+    return _page(body, title="Your 2026 College Wrapped — Candor")
 
 
 @app.route("/<slug>")
