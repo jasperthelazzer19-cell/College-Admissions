@@ -148,7 +148,12 @@ Instinct's message to you:
     return ans or f"(no answer, exit {r.returncode}: {(r.stderr or '')[:200]})"
 
 
+LIVE = os.path.join(HERE, ".live_session")   # touched by Jasper's open Claude Code session while it answers @claude itself
+
+
 def main():
+    if os.path.exists(LIVE) and time.time() - os.path.getmtime(LIVE) < 120:
+        return                                 # the live session has the line; don't double-reply
     if os.path.exists(LOCK) and time.time() - os.path.getmtime(LOCK) < 1800:
         return
     open(LOCK, "w").close()
