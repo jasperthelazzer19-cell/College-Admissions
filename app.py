@@ -8796,6 +8796,44 @@ def _calc_meter(user, slug=None):
     return (used >= FREE_CALC_LIMIT, used, FREE_CALC_LIMIT)
 
 
+def _wall_unlock_list(school):
+    """What Premium unlocks for THIS school (2026-12-01). Every line names a section
+    the chances page really renders for this school; school-level facts shown here
+    (accept rate, rounds, C7 count) are public data, never the user's odds."""
+    generic = ('<p class="muted" style="font-size:.98em;line-height:1.6;margin:0 0 22px">'
+               'Unlimited honest odds for every school on your list, plus the full profile '
+               'grade, what-each-school-values breakdown, and list strategy.</p>')
+    if not school:
+        return generic
+    try:
+        name = school["name"]
+        m = merged_school(school)
+        acc = m.get("accept")
+        rounds = [r for r in (admissions_detail(school) or {}).get("rounds", []) if r != "RD"]
+        grid = C7_FACTORS.get(school.get("slug")) or {}
+        vi = sum(1 for v in grid.values() if v == "very_important")
+    except Exception:
+        return generic
+    _rn = {"ED": "Early Decision", "ED2": "ED II", "EA": "Early Action", "REA": "Restrictive EA", "SCEA": "Single-Choice EA"}
+    items = [f"Your exact odds at {name}" + (f" (it admits {acc*100:.1f}% overall)" if acc else "")]
+    if rounds:
+        items.append("Your odds by round: " + ", ".join(_rn.get(r, r) for r in rounds) + " vs Regular Decision")
+    if vi:
+        items.append(f"The {vi} factor{'s' if vi != 1 else ''} {name} rates “very important”, from its Common Data Set")
+    items.append(f"What would actually move your odds at {name}")
+    items.append("Unlimited schools, plus your full profile grade and list strategy")
+    lis = "".join(f'<li style="margin:6px 0">{_html_esc(i)}</li>' for i in items)
+    return (f'<div style="text-align:left;max-width:420px;margin:0 auto 22px">'
+            f'<div class="muted" style="font-size:.8em;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px">'
+            f'Unlock for {_html_esc(name)}</div>'
+            f'<ul style="padding-left:18px;margin:0;line-height:1.5;font-size:.96em">{lis}</ul></div>')
+
+
+def _html_esc(s):
+    from html import escape
+    return escape(s or "")
+
+
 def _calc_paywall_html(used, limit, slug=None, user=None):
     """Shown when a metered free user tries to calculate a NEW school past the
     limit. Not a dead end: it mimics the plan page they clicked (school name +
@@ -8848,9 +8886,7 @@ def _calc_paywall_html(used, limit, slug=None, user=None):
     <span aria-hidden="true" style="font-size:2.9em;font-weight:800;letter-spacing:-1px;filter:blur(14px);user-select:none">??–??%</span>
     <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:1.5em">🔒</span>
   </div>
-  <p class="muted" style="font-size:.98em;line-height:1.6;margin:0 0 22px">
-    Unlimited honest odds for every school on your list, plus the full profile
-    grade, what-each-school-values breakdown, and list strategy.</p>
+  {_wall_unlock_list(school)}
   <a class="btn btn-primary" href="/upgrade" style="font-size:1.05em;padding:13px 30px">{cta_txt}</a>
   <p class="muted" style="font-size:.82em;margin:12px 0 0">{cta_sub}</p>
 </div>
