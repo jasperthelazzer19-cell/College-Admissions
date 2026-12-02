@@ -59,6 +59,7 @@ except ImportError:
 # tokens — Anthropic list prices (Jun 2026); edit here if pricing changes.
 _MODEL_PRICES = {
     "haiku":  {"in": 1.0,  "out": 5.0},
+    "sonnet-5": {"in": 2.0, "out": 10.0},   # Sonnet 5 / 5.5 (before "sonnet": substring match)
     "sonnet": {"in": 3.0,  "out": 15.0},
     "opus":   {"in": 15.0, "out": 75.0},
     # OpenAI (FEATURE_LLM=openai routing). gpt-5-mini before gpt-5: substring match.
@@ -129,6 +130,18 @@ def _wrap_cost_logging(client, source, cli_route=False):
         return client
     _orig = client.messages.create
     def _logged(*a, **kw):
+        # CONTENT_MODEL (Mac autopilot env only — Railway never sets it) upgrades the
+        # factory's hardcoded Haiku calls, paid by the Max plan's monthly API credit.
+        _cm = os.environ.get("CONTENT_MODEL")
+        if _cm and "haiku" in str(kw.get("model") or ""):
+            kw["model"] = _cm
+            if "sonnet-5" in _cm:
+                # Sonnet 5.5 thinks by default (billed output, ThinkingBlock first in
+                # content); between_tools is its thinking-off mode. Non-default
+                # temperature is a 400 on it.
+                kw["thinking"] = {"type": "between_tools"}
+                if kw.get("temperature") not in (None, 1, 1.0):
+                    kw.pop("temperature")
         if cli_route and os.environ.get("USE_MAX_CLI") == "1":
             try:
                 sys_p = kw.get("system") or ""
@@ -153,6 +166,9 @@ def _wrap_cost_logging(client, source, cli_route=False):
             except Exception as e:
                 print("cli-route fallback -> API:", e)
         resp = _orig(*a, **kw)
+        if _cm and getattr(resp, "content", None):
+            # Call sites read content[0].text; keep only text blocks.
+            resp.content = [b for b in resp.content if getattr(b, "type", "") == "text"] or resp.content
         # Attribute cost to the model that actually answered (the OpenAI shim
         # substitutes its own model regardless of the claude-* name passed in).
         _log_api_cost(resp, getattr(resp, "model", None) or kw.get("model"), source)

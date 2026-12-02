@@ -17,7 +17,7 @@ if [ -f "$STAMP" ] && [ "$(cat "$STAMP" 2>/dev/null)" = "$TODAY" ]; then
   exit 0
 fi
 echo "=== $(date) daily hot-take batch ===" >> "$LOG"
-/usr/bin/python3 auto_content/make_daily_rigged.py --n 8 >> "$LOG" 2>&1
+/usr/bin/python3 auto_content/make_daily_rigged.py --n 5 >> "$LOG" 2>&1
 rc=$?
 if [ $rc -eq 0 ]; then
   echo "$TODAY" > "$STAMP"

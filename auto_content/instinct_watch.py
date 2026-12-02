@@ -168,7 +168,7 @@ def main():
             st["last_rowid"] = rowid
             # Instinct often writes "@claude" mid-message ("Alright, testing it: @claude can you...").
             # Jasper can also type @claude himself; skip our own "Claude:" replies.
-            if not re.search(r"@claude\b", text or "", re.I) or (me and text.lstrip().startswith("Claude:")):
+            if not re.search(r"@claude\b", text or "", re.I) and not re.match(r"^(Liked|Loved|Laughed at|Emphasized|Questioned|Disliked|Reacted .{1,4} to|Removed .{1,40} from)\b", text or "") or (me and text.lstrip().startswith("Claude:")):
                 continue
             st["replies"] = [t for t in st.get("replies", []) if time.time() - t < 3600]
             if len(st["replies"]) >= REPLIES_PER_HOUR:

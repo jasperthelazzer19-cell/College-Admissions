@@ -11,7 +11,7 @@ while True:
     try:
         for rowid, me, text in w.thread(last):
             last = rowid
-            if re.search(r"@claude\b", text or "", re.I) and not (me and text.lstrip().startswith("Claude:")):
+            if re.search(r"@claude\b", text or "", re.I) and not re.match(r"^(Liked|Loved|Laughed at|Emphasized|Questioned|Disliked|Reacted .{1,4} to|Removed .{1,40} from)\b", text or "") and not (me and text.lstrip().startswith("Claude:")):
                 print(f"[{rowid}] {'JASPER' if me else 'INSTINCT'}: {text}".replace("\n", " ⏎ "), flush=True)
         st = json.load(open(w.STATE)); st["last_rowid"] = max(st.get("last_rowid", 0), last)
         json.dump(st, open(w.STATE, "w"))

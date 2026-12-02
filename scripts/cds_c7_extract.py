@@ -53,7 +53,14 @@ def _fetch(src):
     key = os.path.join(_CACHE, hashlib.sha1(src.encode()).hexdigest() + ".pdf")
     if os.path.exists(key) and os.path.getsize(key) > 0:
         return io.BytesIO(open(key, "rb").read())
-    req = urllib.request.Request(src, headers={"User-Agent": "Mozilla/5.0"})
+    # A bare "Mozilla/5.0" gets 403/405 from some .edu hosts (Amherst) that serve
+    # a real browser header set fine. Cloudflare-fronted ones still need the
+    # browser fetch in CDS_UPDATE.md.
+    req = urllib.request.Request(src, headers={
+        "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+                      "(KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/pdf,*/*",
+        "Accept-Language": "en-US,en;q=0.9"})
     data = urllib.request.urlopen(req, timeout=60).read()
     os.makedirs(_CACHE, exist_ok=True)
     open(key, "wb").write(data)
