@@ -8887,11 +8887,23 @@ def _calc_paywall_html(used, limit, slug=None, user=None):
     <span aria-hidden="true" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:1.5em">🔒</span>
   </div>
   {_wall_unlock_list(school)}
-  <a class="btn btn-primary" href="/upgrade" style="font-size:1.05em;padding:13px 30px">{cta_txt}</a>
+  <a class="btn btn-primary" href="/upgrade?plan=monthly" style="font-size:1.05em;padding:13px 30px">{cta_txt}</a>
   <p class="muted" style="font-size:.82em;margin:12px 0 0">{cta_sub}</p>
+  {_wall_annual_line()}
 </div>
 {unlocked}
 """, title="Unlock unlimited odds — Candor")
+
+
+def _wall_annual_line():
+    """2026-12-01 annual push: one honest line under the wall CTA. Only shows when
+    the yearly Stripe link is wired (same condition the upgrade page uses)."""
+    if not STRIPE_PAYMENT_LINK_ANNUAL:
+        return ""
+    per = PREMIUM_ANNUAL_PRICE / 12.0
+    return (f'<p style="font-size:.84em;margin:8px 0 0"><a href="/upgrade?plan=annual" style="color:#5fc9b6">'
+            f'Or ${PREMIUM_ANNUAL_PRICE} for the whole year</a> '
+            f'<span class="muted">(${per:.2f}/mo, covers you through decisions)</span></p>')
 
 
 def _share_card_html(r):
@@ -20561,7 +20573,7 @@ def _trust_signals_html():
     # build story already used elsewhere on the site, easy cancellation).
     chips = [
         ("295+ schools", "Odds built on each school's verified Common Data Set, not a vibe."),
-        ("Cancel in one click", "It's a month-to-month subscription. Leave anytime, keep what you paid for."),
+        ("Cancel in one click", "No contract. Cancel anytime and keep access through what you already paid for."),
         ("Built by a student", "Made by a high school junior, not a $5,000 consultant pushing one answer."),
     ]
     chip_html = "".join(
@@ -20675,24 +20687,29 @@ def upgrade_page():
         eff_str = (f"${eff_month:.0f}" if abs(eff_month - round(eff_month)) < 0.05
                    else f"${eff_month:.2f}")
         save_pct = round((1 - (price_a / (price_m * 12.0))) * 100)
+        save_dollars = price_m * 12 - price_a
+        # 2026-12-01 annual push: yearly is pre-selected and labelled best value.
+        # ?plan=monthly (or the trial path) still opens on monthly.
+        _annual_on = request.args.get("plan") != "monthly"
+        _m_on, _a_on = (not _annual_on), _annual_on
         plan_picker = f"""
       <div id="plan-picker" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:8px 0 4px">
-        <label data-plan="monthly" style="cursor:pointer;border:2px solid var(--teal);border-radius:12px;padding:15px 16px;background:rgba(95,201,182,.06);transition:border-color .12s">
+        <label data-plan="monthly" style="cursor:pointer;border:2px solid var(--border-strong);border-radius:12px;padding:15px 16px;transition:border-color .12s">
           <div style="display:flex;justify-content:space-between;align-items:center">
             <span style="font-weight:700">Monthly</span>
-            <input type="radio" name="plan" value="monthly" checked style="accent-color:var(--teal)">
+            <input type="radio" name="plan" value="monthly"{' checked' if _m_on else ''} style="accent-color:var(--teal)">
           </div>
           <div style="font-size:1.7em;font-weight:800;letter-spacing:-1px;margin-top:4px">${price_m}<span style="font-size:.5em;font-weight:600;color:var(--text-2)">/mo</span></div>
           <div class="muted" style="font-size:.8em">{monthly_sub}</div>
         </label>
         <label data-plan="annual" style="cursor:pointer;border:2px solid var(--border-strong);border-radius:12px;padding:15px 16px;position:relative;transition:border-color .12s">
-          <div style="position:absolute;top:-10px;right:12px;background:var(--accent-grad);color:#031715;font-size:.66em;font-weight:800;letter-spacing:.5px;padding:3px 9px;border-radius:999px">SAVE {save_pct}%</div>
+          <div style="position:absolute;top:-10px;right:12px;background:var(--accent-grad);color:#031715;font-size:.66em;font-weight:800;letter-spacing:.5px;padding:3px 9px;border-radius:999px">BEST VALUE · SAVE {save_pct}%</div>
           <div style="display:flex;justify-content:space-between;align-items:center">
             <span style="font-weight:700">Yearly</span>
-            <input type="radio" name="plan" value="annual" style="accent-color:var(--teal)">
+            <input type="radio" name="plan" value="annual"{' checked' if _a_on else ''} style="accent-color:var(--teal)">
           </div>
           <div style="font-size:1.7em;font-weight:800;letter-spacing:-1px;margin-top:4px">${price_a}<span style="font-size:.5em;font-weight:600;color:var(--text-2)">/yr</span></div>
-          <div class="muted" style="font-size:.8em">Just {eff_str}/mo, billed once</div>
+          <div class="muted" style="font-size:.8em">Just {eff_str}/mo, billed once. ${save_dollars} less than a year of monthly</div>
         </label>
       </div>"""
         cta_label_annual = "Sign up to subscribe" if not user else "Subscribe yearly"
