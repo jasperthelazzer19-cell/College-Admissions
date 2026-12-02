@@ -13,7 +13,10 @@ PASS = [("nyu", "New York University"), ("usc", "University of Southern Californ
         ("gatech", "Georgia Institute of Technology"), ("pomona", "Pomona College"),
         ("brown", "Brown University"), ("wesleyan", "Wesleyan University"),
         ("davidson", "Davidson College"), ("harvard", "Harvard University"),
-        ("umich", "University of Michigan-Ann Arbor")]
+        ("umich", "University of Michigan-Ann Arbor"),
+        ("calpoly-pomona", "California State Polytechnic University, Pomona"),
+        ("calpoly-slo", "California Polytechnic State University, San Luis Obispo"),
+        ("belmont", "BelmontUniversity"), ("hawaii", "University of Hawaiʻi at Mānoa")]
 REJECT = [("pomona", "California State Polytechnic University, Pomona"),
           ("brown", "California Institute of Technology"),
           ("wesleyan", "Illinois Wesleyan University"),

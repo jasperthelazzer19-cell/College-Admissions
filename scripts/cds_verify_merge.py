@@ -78,6 +78,12 @@ def identity_ok(slug, rec):
     # the state-qualifier guard below still applies to it, so University of South
     # Carolina can't pass as USC.
     want_name = FULL_NAMES.get(slug, NAMES.get(slug, slug))
+    import unicodedata
+    got = "".join(ch for ch in unicodedata.normalize("NFKD", got.replace("ʻ", "").replace("‘", ""))
+                  if not unicodedata.combining(ch))           # "Hawaiʻi at Mānoa" -> "Hawaii at Manoa"
+    compact = lambda s: re.sub(r"[^a-z]", "", s.lower())
+    if compact(got) == compact(want_name):                    # "BelmontUniversity" (lost space in the PDF)
+        return True, ""
     want = _norm(want_name)
     have = _norm(got)
     if re.search(r"technolog", got, re.I):   # "Georgia Institute of Technology" is "Georgia Tech"
@@ -102,7 +108,11 @@ def identity_ok(slug, rec):
     # "georgia" with Georgia Tech, any UC campus shares "california" with UCLA.
     core_want = want - QUAL
     # _norm drops "state", so check it raw: "State University of New York" is not NYU.
-    if re.search(r"\bstate\b", got, re.I) and not re.search(r"\bstate\b", want_name, re.I):
+    # Only when the shared words are all place words ("new york"); Cal Poly Pomona's own
+    # CDS says "California State Polytechnic University, Pomona" and shares "pomona".
+    placey = QUAL | {"new", "north", "south", "west", "east"}
+    if (re.search(r"\bstate\b", got, re.I) and not re.search(r"\bstate\b", want_name, re.I)
+            and overlap and not (overlap - placey)):
         return False, f"claims to be {got!r} (a state school), expected {want_name!r}"
     if overlap and core_want and not (overlap - QUAL):
         return False, f"claims to be {got!r}, shares only {sorted(overlap)} with {want_name!r}"
@@ -138,6 +148,8 @@ FULL_NAMES = {
     "ncat": "North Carolina Agricultural and Technical State University",
     "oxy": "Occidental College",
     "belmont": "Belmont University",
+    "calpoly-pomona": "California State Polytechnic University, Pomona",
+    "calpoly-slo": "California Polytechnic State University, San Luis Obispo",
 }
 
 
