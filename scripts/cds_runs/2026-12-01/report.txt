@@ -1,0 +1,241 @@
+schools with data: 191 | found 211 | not found 187 | rejected 20
+C7 deterministically re-read: 85 (agent disagreed on 0) | agent-only C7: 23
+accept-rate swings > 5pp: 30
+==============================================================================
+MISS  adelphi                Adelphi's own CDS listing page shows PDFs only through 2022-2023; no 2025-2026 or 2024-202
+MISS  air-force-academy      No CDS document from usafa.edu was found in search results. Searches for the 2025-2026 and
+MISS  app-state              Could not retrieve a direct URL to Appalachian State's own 2025-26 CDS file. The school's 
+MISS  arizona                Could not confirm the official URL. The search tool hit its usage limit before I could fin
+MISS  arkansas               The listing page at osai.uark.edu lists a 2025-2026 PDF, but my searches did not return th
+MISS  auburn                 read error: No /Root object! - Is this really a PDF?
+MISS  ball-state             Searches did not return any Ball State University (bsu.edu) Common Data Set file. The sear
+MISS  bard                   Could not confirm Bard College's own 2025-2026 CDS file. A third-party repository (college
+MISS  beloit                 The school's Institutional Research page lists a 'Common Data Set (CDS) 2025-26' download,
+MISS  bennington             The school's index page lists a CDS 2025-2026 entry, but I could not find its direct file 
+MISS  berea                  Searches did not surface a CDS file on Berea College's own site (berea.edu). The only hits
+MISS  bgsu                   BGSU's Office of Institutional Research page lists a Common Data Set link, but I could not
+MISS  brown                  Brown's OIR index page lists the CDS, and secondary sources cite a 2025-26 edition, but I 
+MISS  bryant                 No Bryant-hosted CDS file was found. A third-party repository lists a 2025-26 CDS for Brya
+MISS  bu                     Web search was unavailable (tool errors, then the server's search limit was reached), so I
+MISS  calarts                No official CalArts (California Institute of the Arts, Valencia CA) Common Data Set PDF or
+MISS  catholic               The CUA Common Data Set page is the only CUA CDS listing I found, and it says the data set
+MISS  centre                 The school's CDS listing page links a 2025-2026 CDS, but my searches did not return the di
+MISS  clark-atlanta          Searches did not surface any Clark Atlanta University CDS on cau.edu or another school-con
+MISS  clarkson               read error: No /Root object! - Is this really a PDF?
+MISS  clemson                read error: HTTP Error 403: Forbidden
+MISS  coast-guard-academy    No official USCGA (cga.edu) Common Data Set file was found in search results. A third-part
+MISS  coastal-carolina       Searches confirmed Coastal Carolina publishes CDS files for 2025-26 and 2024-25 (per Colle
+MISS  colby                  No Colby-hosted 2025-26 or 2024-25 CDS file was found. The colby.edu CDS PDFs I found run 
+MISS  colorado-denver        Searches returned no University of Colorado Denver CDS file. The results were for Universi
+MISS  cooper                 Could not retrieve the file itself. A third-party listing (collegetransitions.com) shows a
+MISS  csu-la                 Search tool limit was reached before any results could be retrieved, so no 2025-2026 or 20
+MISS  cu-boulder             Found CU Boulder's own CDS page (data.colorado.edu) but it is an HTML report page, not a P
+MISS  dayton                 No direct CDS file found on udayton.edu. The provost Data page says the most recent CDS is
+MISS  drake                  Drake's Institutional Research page has a Common Data Sets section, but my searches did no
+MISS  eckerd                 read error: No /Root object! - Is this really a PDF?
+MISS  emerson                Could not confirm an official Emerson College (emerson.edu) CDS file. A third-party reposi
+MISS  emich                  read error: HTTP Error 403: Forbidden
+MISS  fandm                  read error: No /Root object! - Is this really a PDF?
+MISS  fau                    read error: HTTP Error 404: Not Found
+MISS  fisk                   Searches found Fisk University Fact Books (fisk.edu, 2006 and 2014-2015) but no Common Dat
+MISS  fit                    Searches did not surface any FIT Common Data Set file or listing page on fitnyc.edu, and t
+MISS  florida-gulf-coast     No 2025-26 or 2024-25 CDS file found on FGCU's own site. The IR listing page I saw labels 
+MISS  florida-tech           Could not retrieve Florida Tech's own CDS file URL: the search tool limit was reached befo
+MISS  fordham                The school's CDS page lists 2025-26 only as available upon email request, not as a direct 
+MISS  fsu                    FSU OIR CDS index page found; a third-party blog says the 2025-26 CDS is published as web 
+MISS  gatech                 read error: HTTP Error 404: Not Found
+MISS  georgetown             read error: No /Root object! - Is this really a PDF?
+MISS  gettysburg             The school's own CDS page lists a 2025-2026 CDS, but I could not retrieve the direct file 
+MISS  gonzaga                read error: HTTP Error 403: Forbidden
+MISS  gsu                    Third-party repositories (College Transitions, Esslo, Quadfile) list a Georgia State 2025-
+MISS  gustavus               No school-hosted 2025-26 or 2024-25 CDS file was found. The only 2025-26 hits were third-p
+MISS  hampshire              No 2025-2026 or 2024-2025 Hampshire College CDS was found in search. The most recent schoo
+MISS  hampton                Searches did not return any Hampton University (Virginia) CDS document or institutional re
+MISS  haverford              The school's own Institutional Research and Effectiveness page lists a 2025-2026 Common Da
+MISS  hendrix                A third-party repository (collegetransitions.com) lists a Hendrix College 2025-26 CDS, but
+MISS  high-point             No official High Point University CDS found on highpoint.edu in search. The only hit was a
+MISS  hillsdale              No 2025-2026 or 2024-2025 Hillsdale College CDS found on hillsdale.edu. Searches only surf
+MISS  hofstra                Hofstra's Institutional Research Facts & Figures page lists a 2025-2026 Common Data Set, b
+MISS  holy-cross             The school's Office of Institutional Research & Analytics page lists CDS editions only thr
+MISS  idaho                  The University of Idaho Institutional Research CDS page says the latest CDS report is link
+MISS  ilstu                  The 2025-2026 Common Data Set is published on ISU ReD (Planning, Research, and Policy Anal
+MISS  iu                     Found IU's official CDS listing (Crimson Catalog, Institutional Analytics), which links a 
+MISS  jackson-state          No Jackson State University (jsums.edu) Common Data Set PDF was found in search results fo
+MISS  jhu                    read error: HTTP Error 403: Forbidden
+MISS  jmu                    JMU's PAIR listing page shows a 2025-26 CDS, but only as an accessible Word file (Common D
+MISS  juilliard              No Juilliard-hosted 2025-2026 or 2024-2025 CDS was found. The only 2025-2026 CDS hit (ju.e
+MISS  juniata                The school's CDS page lists a 2025-2026 Excel file, but I could not retrieve its direct fi
+MISS  kalamazoo              The school's IR data-sets page lists Common Data Sets, but my searches surfaced only older
+MISS  kent-state             The Kent State IR listing page shows a 'Kent CDS 2025-2026' entry, but I could not retriev
+MISS  kettering              Search tool limit was reached before I could find the school's own CDS file. The only rela
+MISS  lehigh                 Search results confirm Lehigh published a 2025-2026 CDS, citing its Office of Institutiona
+MISS  liberty                Searches did not surface any Common Data Set document or listing page from Liberty Univers
+MISS  louisiana-tech         The school's CDS listing page lists a 2025-2026 edition, but I could not retrieve its dire
+MISS  louisville             read error: No /Root object! - Is this really a PDF?
+MISS  loyola-no              Web search failed (tool invalid-input error, then server tool-use limit exceeded), so no L
+MISS  macalester             Searches surfaced only Macalester's own older CDS PDFs (2017-2018 and 2018-2019, under mac
+MISS  manhattan              No official Manhattan College CDS file was found. The only Manhattan College CDS reference
+MISS  marist                 The Marist factbook page from the Office of Institutional Research lists a 2025-26 Common 
+MISS  marshall               Found Marshall's IRP Institutional Data page with a Common Data Set section and a 2025-26 
+MISS  mercer                 Mercer's Office of Institutional Effectiveness research page says the CDS is updated annua
+MISS  miami-ohio             read error: File is not a zip file
+MISS  mica                   No CDS document hosted on MICA's own site (mica.edu) was found in search results. The only
+MISS  miss-state             The school's own CDS listing page (ir.msstate.edu/cdsets.php, Office of Institutional Rese
+MISS  missou                 Mizzou's UDAIR CDS listing page was found, but the snippets showed only older PDFs (2023-2
+MISS  missouri-st            Could not retrieve the school-hosted CDS file. Searches confirm a 2025-26 Missouri S&T CDS
+MISS  mit                    read error: No /Root object! - Is this really a PDF?
+MISS  morehouse              Search limit was reached before I could locate Morehouse's own CDS file. The only hit was 
+MISS  morgan-state           Searches for Morgan State University's Common Data Set returned no Morgan State results (o
+MISS  msoe                   Found only MSOE's own CDS PDFs for 2018-19 and 2019-20 (hosted on msoe.s3.amazonaws.com). 
+MISS  mt-holyoke             Could not confirm an official Mount Holyoke CDS file on mtholyoke.edu. Search results only
+MISS  muhlenberg             No direct 2025-26 or 2024-25 CDS file on muhlenberg.edu was found in search. The Office of
+MISS  naval-academy          Searches for the USNA Common Data Set (usna.edu) returned no usna.edu results, and the sea
+MISS  nc-central             read error: <urlopen error [SSL: TLSV1_ALERT_PROTOCOL_VERSION] tlsv1 alert protocol versio
+MISS  new-mexico-state       Web search tool limit was reached before any New Mexico State University (nmsu.edu) Common
+MISS  niu                    No NIU-owned Common Data Set file was found in search results. The one search that returne
+MISS  njit                   read error: No /Root object! - Is this really a PDF?
+MISS  north-dakota           UND's Analytics & Planning CDS listing page exists, but my searches only returned the page
+MISS  notre-dame             The 2025-26 CDS is published (Observer and CDS aggregator sites confirm it), but I could n
+MISS  ohio-u                 Ohio University's IEA University Data page links a '2025 Common Data Set' but my searches 
+MISS  oklahoma-state         read error: HTTP Error 403: Forbidden
+MISS  ole-miss               read error: No /Root object! - Is this really a PDF?
+MISS  pace                   read error: No /Root object! - Is this really a PDF?
+MISS  parsons                No official 2025-2026 or 2024-2025 New School/Parsons CDS PDF was found on newschool.edu o
+MISS  pepperdine             read error: No /Root object! - Is this really a PDF?
+MISS  pomona                 The school's CDS listing page has a 2025-2026 entry, but it appears to link to an interact
+MISS  portland               Found the school's CDS archive page, but not a direct PDF/XLSX link on up.edu for 2025-26 
+MISS  portland-state         No PSU 2025-2026 or 2024-2025 CDS PDF was found on pdx.edu in searches. The latest PSU CDS
+MISS  princeton              read error: HTTP Error 403: Forbidden
+MISS  providence             Could not locate Providence College's own CDS file on providence.edu. A third-party reposi
+MISS  purdue                 Search tool limit was hit before I could reach purdue.edu. A third-party article mentions 
+MISS  purdue-nw              No Purdue Northwest-hosted CDS PDF/XLSX for 2025-26 or 2024-25 was found. The only PNW pag
+MISS  pvamu                  Search limit was reached before I could confirm a 2025-26 or 2024-25 CDS. The only PVAMU C
+MISS  quinnipiac             Could not confirm a 2025-26 or 2024-25 CDS file on qu.edu. A third-party repository lists 
+MISS  ramapo                 Ramapo's IR site lists a 2025-2026 Common Data Set, but I could not find the direct PDF/XL
+MISS  reed                   Search found Reed's own CDS files only for 2023-2024 (reed.edu/ir/cds/cds2324/), which is 
+MISS  ringling               Searches returned no Ringling College Common Data Set file or listing page. The search too
+MISS  risd                   Searches returned no official RISD Common Data Set page or file. The only hits were unrela
+MISS  rpi                    read error: No /Root object! - Is this really a PDF?
+MISS  rutgers                Could not retrieve a Rutgers-hosted 2025-2026 or 2024-2025 CDS PDF before the search limit
+MISS  saic                   Searches for SAIC's Common Data Set (on artic.edu or saic.edu, 2025-26 or 2024-25) returne
+MISS  sc                     Search tool limit was exceeded before any University of South Carolina CDS result could be
+MISS  scad                   Search tool limit was reached before I could locate SCAD's own CDS listing or document, so
+MISS  scu                    read error: HTTP Error 404: Not Found
+MISS  sd-mines               The school's Office of Institutional Research page lists a 2025-26 Common Data Set report,
+MISS  seattle-u              No Seattle University (seattleu.edu) CDS file was found. The 2025-2026 PDFs that surfaced 
+MISS  seton-hall             A third-party repository (collegetransitions.com) lists a Seton Hall 2025-26 CDS, but I co
+MISS  sf-state               Could not confirm an official SFSU 2025-26 or 2024-25 CDS file. The SFSU Institutional Res
+MISS  sju                    Searches did not surface any Saint Joseph's University (Pennsylvania) CDS file on sju.edu 
+MISS  slu                    Search found only SLU's 2021-2022 CDS page on slu.edu, which is older than the 2024-25 fal
+MISS  smith                  Smith's institutional research page says CDS files are in a shared Google Drive (PDF plus 
+MISS  southwestern           The school's CDS page lists a 2025-2026 PDF, but I could not retrieve the direct file URL 
+MISS  spelman                Could not confirm a 2025-2026 or 2024-2025 Spelman CDS; the search tool limit was reached.
+MISS  st-lawrence            read error: No /Root object! - Is this really a PDF?
+MISS  st-marys-ca            read error: HTTP Error 401: Unauthorized
+MISS  stanford               Only non-official 2025-2026 copies were found (a Scribd upload and a 2006-07 Stanford stac
+MISS  stjohns                Searches did not surface St. John's University (NY)'s own CDS file on stjohns.edu. Only th
+MISS  suny-albany            read error: No /Root object! - Is this really a PDF?
+MISS  suny-geneseo           The school's IR page lists a 'Common Data Set Fall 2025' entry, but I could not retrieve t
+MISS  suny-oneonta           read error: No /Root object! - Is this really a PDF?
+MISS  suny-oswego            Found Oswego's CDS listing page, but the snippet I could read showed only a 2017-18 entry.
+MISS  suny-purchase          Search found SUNY Purchase's Institutional Research pages listing the Common Data Set amon
+MISS  sva                    No SVA Common Data Set file found. Searches surfaced only SVA's Data and Reports page (sva
+MISS  tamu                   read error: HTTP Error 404: Not Found
+MISS  tcnj                   The TCNJ IR listing page shows a 2025-2026 CDS heading, but I could not retrieve a direct 
+MISS  texas-southern         Searches did not return any Texas Southern University (tsu.edu) Common Data Set document o
+MISS  texas-state            read error: IncompleteRead(531893 bytes read, 182326 more expected)
+MISS  tnstate                The school's CDS index page lists a CDS 2025-2026 entry, but I could not retrieve the dire
+MISS  toledo                 No University of Toledo (utoledo.edu) CDS document was found in search results. Searches f
+MISS  trinity-tx             Search limit reached before a Trinity University (San Antonio, TX) CDS file was found. The
+MISS  tulane                 read error: No /Root object! - Is this really a PDF?
+MISS  tulsa                  No official University of Tulsa CDS file found on utulsa.edu or a school-linked file host.
+MISS  tuskegee               Searches did not surface any Tuskegee University CDS document on tuskegee.edu or a school-
+MISS  ucb                    Search tool limit was reached before I could locate a UC Berkeley CDS listing or file on b
+MISS  ucf                    Could not locate UCF's own CDS file. Search results only showed third-party aggregators (C
+MISS  ucla                   Found UCLA's CDS listing page on apb.ucla.edu, but I could not confirm which apb.ucla.edu 
+MISS  ucmerced               Found secondary sites reporting UC Merced's 2025-2026 CDS (college-data aggregators), but 
+MISS  ucsb                   read error: No /Root object! - Is this really a PDF?
+MISS  udel                   Searches did not return any University of Delaware (udel.edu) Common Data Set document; th
+MISS  uh                     Searches did not return a University of Houston (uh.edu) CDS file. The only 2025-2026 CDS 
+MISS  uiuc                   Searches did not return any University of Illinois Urbana-Champaign CDS document or listin
+MISS  umaine                 The OIRA page lists a 2025-2026 combined UMaine and UMaine Machias CDS, but the direct fil
+MISS  umbc                   Search tool limit was reached before any UMBC-owned CDS file turned up. The only 2025-2026
+MISS  umd                    Search confirmed a UMD College Park 2025-2026 CDS exists (collegedata.fyi and third-party 
+MISS  unc-asheville          Searches returned no UNC Asheville (unca.edu) Common Data Set document or listing page. Re
+MISS  unf                    read error: No /Root object! - Is this really a PDF?
+MISS  unh                    UNH's 2025-26 and 2024-25 CDS files were not located. A third-party repository (collegetra
+MISS  unl                    No official 2025-26 or 2024-25 CDS for University of Nebraska–Lincoln found in search. Onl
+MISS  uoregon                read error: No /Root object! - Is this really a PDF?
+MISS  upenn                  read error: No /Root object! - Is this really a PDF?
+MISS  uprm                   Searches found no UPRM Common Data Set file. Results were IPEDS and library survey files f
+MISS  ursinus                Could not retrieve a school-hosted Ursinus CDS file. Third-party aggregators (College Tran
+MISS  usd                    No University of San Diego 2025-26 or 2024-25 CDS file was found. Searches only surfaced U
+MISS  ut-arlington           No UTA-hosted 2025-2026 or 2024-2025 CDS PDF was found in search. The only UTA CDS PDF sur
+MISS  ut-austin              Searches for the UT Austin CDS returned no utexas.edu results, and the search tool hit its
+MISS  uva                    UVA's IRA site lists a 2025-2026 CDS, but it appears as a web page (ira.virginia.edu/commo
+MISS  vt                     read error: [Errno 54] Connection reset by peer
+MISS  wellesley              The school's Institutional Research public-data page lists a 'Common Data Set 2025/2026 (.
+MISS  wesleyan               No verified wesleyan.edu URL for the 2025-26 CDS was found. Third-party archives list a 20
+MISS  west-point             Could not confirm a 2025-26 or 2024-25 USMA CDS file on the school's own site. Search retu
+MISS  wheaton-il             Could not locate an official Wheaton College (IL, wheaton.edu) CDS file. The only Wheaton 
+MISS  wheaton-ma             The school's CDS listing page lists a 'Wheaton 2025-2026 CDS' link, but my searches never 
+MISS  whitman                read error: HTTP Error 404: Not Found
+MISS  wichita-state          The school's listing page lists a 2025-2026 Common Data Set, but I could not retrieve the 
+MISS  willamette             Willamette's Office of Institutional Research lists Common Data Sets (index at my.willamet
+MISS  williams               read error: HTTP Error 403: Forbidden
+MISS  wisc                   Search tool limit was reached before I could find or verify a University of Wisconsin (Mad
+MISS  wofford                Wofford's Office of Institutional Research pages (wofford.edu/academics/provost/institutio
+MISS  wooster                read error: No /Root object! - Is this really a PDF?
+MISS  wvu                    Searches did not surface a West Virginia University (Morgantown) Common Data Set on the un
+MISS  xavier                 Could not confirm a 2025-2026 or 2024-2025 Xavier (Cincinnati) CDS. Searches surfaced only
+MISS  yeshiva                No 2025-2026 or 2024-2025 Yeshiva CDS PDF found on yu.edu. The OIR statistics page is the 
+STALE northeastern          2020-2021 — older than 2024-25 floor
+SWING alabama               accept 0.712 -> 0.7665 (+5.5pp)  2024-2025
+SWING calpoly-pomona        accept 0.620 -> 0.7395 (+12.0pp)  2025-2026
+SWING cincinnati            accept 0.853 -> 0.1518 (-70.1pp)  2025-2026
+SWING col-charleston        accept 0.600 -> 0.7300 (+13.0pp)  2025-2026
+SWING colorado-college      accept 0.133 -> 0.2209 (+8.8pp)  2025-2026
+SWING denver                accept 0.620 -> 0.8537 (+23.4pp)  2025-2026
+SWING embry-riddle          accept 0.710 -> 0.6191 (-9.1pp)  2025-2026
+SWING fairfield             accept 0.333 -> 0.2505 (-8.2pp)  2025-2026
+SWING famu                  accept 0.205 -> 0.3731 (+16.8pp)  2025-2026
+SWING fiu                   accept 0.547 -> 0.6085 (+6.2pp)  2025-2026
+SWING furman                accept 0.429 -> 0.4869 (+5.7pp)  2025-2026
+SWING hope                  accept 0.792 -> 0.8712 (+7.9pp)  2025-2026
+SWING linfield              accept 0.841 -> 0.4404 (-40.1pp)  2024-2025
+SWING memphis               accept 0.720 -> 0.7878 (+6.7pp)  2025-2026
+SWING michigan-tech         accept 0.924 -> 0.8616 (-6.3pp)  2025-2026
+SWING ncat                  accept 0.620 -> 0.5125 (-10.8pp)  2024-2025
+SWING pitzer                accept 0.167 -> 0.2685 (+10.2pp)  2025-2026
+SWING sewanee               accept 0.510 -> 0.5642 (+5.4pp)  2025-2026
+SWING south-alabama         accept 0.710 -> 0.9455 (+23.6pp)  2025-2026
+SWING st-olaf               accept 0.483 -> 0.4263 (-5.7pp)  2025-2026
+SWING suny-buffalo          accept 0.670 -> 0.8060 (+13.6pp)  2025-2026
+SWING trinity-ct            accept 0.380 -> 0.2953 (-8.5pp)  2025-2026
+SWING uab                   accept 0.882 -> 0.9419 (+6.0pp)  2025-2026
+SWING ucr                   accept 0.768 -> 0.8602 (+9.2pp)  2025-2026
+SWING uf                    accept 0.203 -> 0.1041 (-9.9pp)  2025-2026
+SWING unr                   accept 0.740 -> 0.8313 (+9.1pp)  2025-2026
+SWING uvm                   accept 0.653 -> 0.7304 (+7.7pp)  2025-2026
+SWING uw-milwaukee          accept 0.907 -> 0.7824 (-12.4pp)  2025-2026
+SWING wabash                accept 0.633 -> 0.5705 (-6.2pp)  2025-2026
+SWING xula                  accept 0.745 -> 0.6745 (-7.1pp)  2025-2026
+UNVERIFIED akron             served from www.uakron.edu, expected ua.edu, and PDF states no institution name
+UNVERIFIED american          served from www.american.edu, expected au.edu, and PDF states no institution name
+UNVERIFIED bethune-cookman   served from www.cookman.edu, expected bu.edu, and PDF states no institution name
+UNVERIFIED central-michigan  served from www.cmich.edu, expected central.edu, and PDF states no institution name
+UNVERIFIED duquesne          served from www.duq.edu, expected du.edu, and PDF states no institution name
+UNVERIFIED harvey-mudd       served from www.hmc.edu, expected hm.edu, and PDF states no institution name
+UNVERIFIED ithaca            served from d3h7x8ns0x3mm.cloudfront.net, expected ithaca.edu, and PDF states no institution name
+UNVERIFIED montana           served from www.umt.edu, expected montana.edu, and PDF states no institution name
+UNVERIFIED msu               served from edge.sitecorecloud.io, expected msu.edu, and PDF states no institution name
+UNVERIFIED rollins           served from d3h7x8ns0x3mm.cloudfront.net, expected rollins.edu, and PDF states no institution name
+UNVERIFIED sarah-lawrence    served from assets.sarahlawrence.io, expected sarahlawrence.edu, and PDF states no institution name
+UNVERIFIED scripps           served from www.scrippscollege.edu, expected scripps.edu, and PDF states no institution name
+UNVERIFIED syracuse          served from effectiveness.syr.edu, expected syracuse.edu, and PDF states no institution name
+UNVERIFIED texas-tech        served from www.depts.ttu.edu, expected texastech.edu, and PDF states no institution name
+UNVERIFIED uci               served from bpb-us-e2.wpmucdn.com, expected uci.edu, and PDF states no institution name
+UNVERIFIED western-kentucky  served from www.wku.edu, expected western.edu, and PDF states no institution name
+WRONGSCHOOL mines            claims to be '(cid:54)tr(cid:72)(cid:72)t Address', expected 'Colorado Mines'
+WRONGSCHOOL sacramento-state claims to be '(cid:54)tr(cid:72)(cid:72)t Address', expected 'Sacramento State'
+WRONGSCHOOL uah              claims to be 'UAH Office of Admissions', expected 'University of Alabama in Huntsville'

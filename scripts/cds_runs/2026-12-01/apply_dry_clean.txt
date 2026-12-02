@@ -1,0 +1,35 @@
+CDS_VERIFIED rows to write: 39
+C7_FACTORS   rows to write: 23  (coverage 182 -> 201)
+individual field changes: 103
+  baruch                 accept  0.4752 -> 0.4904
+  bc                     accept  0.1385 -> 0.1422
+  bc                     sat_25  1460 -> 1440
+  boise-state            accept  0.8721 -> 0.8389
+  byu                    accept  0.6778 -> 0.6862
+  byu                    sat_25  1270 -> 1290
+  byu                    sat_75  1460 -> 1430
+  dickinson              accept  0.4209 -> 0.4149
+  dickinson              sat_25  1330 -> 1340
+  dickinson              act_25  30 -> 29
+  dickinson              act_75  33 -> 32
+  hawaii                 accept  0.866 -> 0.8799
+  hobart-william-smith   accept  0.6668 -> 0.6689
+  howard                 accept  0.4134 -> 0.4219
+  howard                 sat_75  1250 -> 1270
+  howard                 act_25  22 -> 20
+  howard                 act_75  28 -> 26
+  iit                    accept  None -> 0.6187
+  iit                    sat_25  None -> 1210
+  iit                    sat_75  None -> 1390
+  iit                    act_25  None -> 27
+  iit                    act_75  None -> 33
+  lafayette              accept  0.3227 -> 0.3116
+  lafayette              sat_25  1370 -> 1360
+  lmu                    accept  0.4508 -> 0.4821
+  loyola-chicago         accept  0.751 -> 0.7538
+  nau                    act_25  20 -> 19
+  ncsu                   accept  0.3954 -> 0.3953
+  ncsu                   act_25  28 -> 25
+  oberlin                accept  0.3425 -> 0.33
+
+--dry: nothing written

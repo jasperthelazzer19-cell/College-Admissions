@@ -1,0 +1,35 @@
+CDS_VERIFIED rows to write: 97
+C7_FACTORS   rows to write: 69  (coverage 182 -> 237)
+individual field changes: 258
+  alabama                accept  0.7117 -> 0.7665
+  alabama                sat_25  1100 -> 1110
+  alabama                act_75  31 -> 30
+  amherst                accept  0.0772 -> 0.0773
+  baruch                 accept  0.4752 -> 0.4904
+  bc                     accept  0.1385 -> 0.1422
+  bc                     sat_25  1460 -> 1440
+  belmont                accept  0.9367 -> 0.9366
+  binghamton             accept  0.3732 -> 0.3731
+  boise-state            accept  0.8721 -> 0.8389
+  brandeis               accept  0.4541 -> 0.4539
+  bucknell               sat_25  1340 -> 1170
+  bucknell               sat_75  1500 -> 1360
+  bucknell               act_25  31 -> 25
+  bucknell               act_75  34 -> 32
+  byu                    accept  0.6778 -> 0.6862
+  byu                    sat_25  1270 -> 1290
+  byu                    sat_75  1460 -> 1430
+  calpoly-pomona         accept  None -> 0.7395
+  cincinnati             accept  0.8529 -> 0.1518
+  cincinnati             sat_75  1350 -> 1340
+  cincinnati             act_75  29 -> 30
+  col-charleston         accept  0.6003 -> 0.73
+  col-charleston         sat_25  1150 -> 1160
+  col-charleston         act_25  25 -> 23
+  col-charleston         act_75  30 -> 29
+  colorado-college       accept  0.1329 -> 0.2209
+  colorado-college       sat_75  1440 -> 1430
+  colorado-college       act_25  29 -> 28
+  colorado-college       act_75  33 -> 34
+
+--dry: nothing written
