@@ -14110,6 +14110,10 @@ SCHOOL_BRAND = {
     "umd": ("MARYLAND", "#E03A3E"), "villanova": ("VILLANOVA", "#00205B"),
     "wake-forest": ("WAKE FOREST", "#8C7434"), "washu": ("WASHU", "#A51417"),
     "williams": ("WILLIAMS", "#500082"), "wisc": ("WISCONSIN", "#C5050C"),
+    # 2026-12-01 rotation additions
+    "vt": ("VIRGINIA TECH", "#861F41"), "utsa": ("UTSA", "#F15A22"),
+    "ncsu": ("NC STATE", "#CC0000"), "sc": ("SOUTH CAROLINA", "#73000A"),
+    "bowdoin": ("BOWDOIN", "#000000"), "umass": ("UMASS", "#881C1C"),
 }
 
 # Real athletic logos (ESPN) downloaded to static/logos/, served same-origin so
@@ -14131,7 +14135,9 @@ INST_LOGOS.update({_s: (
     "auburn", "osu", "penn-state", "fsu", "tamu", "clemson", "uga", "utk",
     "uoregon", "cu-boulder", "pitt", "iu", "ucdavis", "uci", "ucsb",
     "calpoly-slo", "sdsu", "fordham", "syracuse", "tcu", "smu", "pepperdine",
-    "scu", "lmu", "lehigh", "gonzaga", "howard")})
+    "scu", "lmu", "lehigh", "gonzaga", "howard",
+    # 2026-12-01: the most-searched schools on Candor that weren't in rotation yet
+    "vt", "utsa", "ncsu", "sc", "bowdoin", "umass")})
 
 def _school_brand(slug, name):
     if slug in SCHOOL_BRAND:
