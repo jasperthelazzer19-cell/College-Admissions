@@ -8858,6 +8858,43 @@ def _calc_paywall_html(used, limit, slug=None, user=None):
 """, title="Unlock unlimited odds — Candor")
 
 
+def _share_card_html(r):
+    """'Share my odds' button (2026-12-01): draws a 1080x1920 story card on a canvas
+    in the browser (no server render), then Web Share on phones, download elsewhere.
+    The shared link carries utm_source=share so /admin/attribution counts it."""
+    import json as _json
+    data = _json.dumps({
+        "school": r["school"], "slug": r["slug"],
+        "odds": f"{r['odds_low']}–{r['odds_high']}%", "tier": r["tier"],
+        "url": f"https://candoradmit.com/college/{r['slug']}?utm_source=share&utm_medium=odds_card&utm_campaign={r['slug']}",
+    }).replace("</", "<\\/")
+    return """
+<div style="margin-top:12px"><button type="button" id="shareOdds" class="btn btn-light btn-sm">&#8679; Share my odds</button></div>
+<script>(function(){
+var D=__DATA__, b=document.getElementById('shareOdds'); if(!b) return;
+function wrap(ctx,t,maxW){var w=t.split(' '),lines=[],cur='';w.forEach(function(x){var tr=cur?cur+' '+x:x;if(ctx.measureText(tr).width>maxW&&cur){lines.push(cur);cur=x;}else cur=tr;});if(cur)lines.push(cur);return lines;}
+function draw(){var c=document.createElement('canvas');c.width=1080;c.height=1920;var x=c.getContext('2d');
+ var g=x.createLinearGradient(0,0,0,1920);g.addColorStop(0,'#0b1a2a');g.addColorStop(1,'#070d16');x.fillStyle=g;x.fillRect(0,0,1080,1920);
+ x.textAlign='center';x.fillStyle='#5fc9b6';x.font='700 46px -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif';x.fillText('MY ODDS AT',540,640);
+ x.fillStyle='#e9eef5';var fs=96;x.font='800 '+fs+'px -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif';
+ var L=wrap(x,D.school,940);while(L.length>2&&fs>56){fs-=6;x.font='800 '+fs+'px -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif';L=wrap(x,D.school,940);}
+ L.forEach(function(l,i){x.fillText(l,540,760+i*(fs+14));});
+ var y=760+L.length*(fs+14)+170;x.fillStyle='#5aa2ff';x.font='900 200px -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif';x.fillText(D.odds,540,y);
+ x.fillStyle='#8a97a8';x.font='500 44px -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif';x.fillText(D.tier.toUpperCase()+' \\u00b7 estimated by Candor',540,y+100);
+ x.fillStyle='#e9eef5';x.font='700 52px -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif';x.fillText('What are yours?',540,1640);
+ x.fillStyle='#5fc9b6';x.font='800 58px -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif';x.fillText('candoradmit.com',540,1730);
+ return c;}
+b.addEventListener('click',function(){var c=draw();c.toBlob(function(blob){
+ var f=new File([blob],'my-odds-'+D.slug+'.png',{type:'image/png'}), txt='My odds at '+D.school+': '+D.odds+'. Check yours: '+D.url;
+ try{navigator.sendBeacon('/api/beacon','/share/odds-card/'+D.slug);}catch(e){}
+ if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],text:txt}).catch(function(){});return;}
+ var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;document.body.appendChild(a);a.click();a.remove();
+ if(navigator.clipboard){navigator.clipboard.writeText(D.url).catch(function(){});}
+ b.textContent='Saved. Link copied too';setTimeout(function(){b.innerHTML='&#8679; Share my odds';},2500);
+},'image/png');});
+})();</script>""".replace("__DATA__", data)
+
+
 def chances_html(slug):
     uid = current_user()["id"]
     profile = _chances_profile(uid, slug)
@@ -8964,6 +9001,7 @@ def chances_html(slug):
   </div>
   <div class="odds" style="color:#2b6cff">{r['odds_low']}–{r['odds_high']}%</div>
   <div class="muted" style="font-size:.82em">your estimated chances</div>
+  {_share_card_html(r)}
   {PREDICTION_DISCLAIMER_BANNER}
   {(f'<div style="margin-top:14px;padding:10px 14px;background:rgba(95,201,182,.08);border:1px solid rgba(95,201,182,.25);border-radius:4px;font-size:.88em"><b style="color:var(--teal)">★ Exceptional applicant override</b><div class="muted" style="margin-top:4px">{exc_reason or "Flagged exceptional based on your profile."} Your odds reflect this above the standard cap.</div></div>' if profile.get('is_exceptional') else '')}
   {(lambda _sch, _det: (lambda _sub: render_admissions_breakdown(_sch, _det, personalized_rates=personalize_round_odds(uid, _sch, _det, profile, r['odds_low'], r['odds_high'], sub_school=_sub), scale=(((r.get('odds_low',0)+r.get('odds_high',0))/2.0) / r['accept_rate_pct']) if r.get('accept_rate_pct') else 1.0, sub_school=_sub))(sub_school_for_major(r['slug'], profile.get('major') or '')))(COLLEGES_BY_SLUG.get(r['slug']), admissions_detail(COLLEGES_BY_SLUG.get(r['slug'])))}
