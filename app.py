@@ -11167,7 +11167,7 @@ def sitemap_xml():
     Google discovers and indexes all the school pages (the long-tail SEO
     engine). Generated from COLLEGES so it stays in sync automatically."""
     base = request.url_root.rstrip("/")
-    urls = ["/", "/colleges", "/rankings", "/guides"]
+    urls = ["/", "/colleges", "/rankings", "/guides", "/deferred", "/rejected-ed"]
     # Cornerstone guide pages (broad informational terms → funnel into the tool).
     urls += [f"/guides/{g[0]}" for g in GUIDES]
     urls += [f"/college/{c['slug']}" for c in COLLEGES]
@@ -16689,10 +16689,72 @@ _TT_BIO = {"com": "candoradmit.com", "19": "candoradmit19", "main": "candoradmit
 
 @app.route("/tt/<code>")
 def tt_bio_link(code):
+    if code == "deferred":     # typed on mid-December decision-day slides
+        return redirect("/deferred?utm_source=tiktok&utm_medium=slide&utm_campaign=deferred", code=302)
     acct = _TT_BIO.get(code)
     if not acct:
         return redirect("/?utm_source=tiktok&utm_medium=bio", code=302)
     return redirect(f"/?utm_source=tiktok&utm_medium=bio&utm_campaign={acct}", code=302)
+
+
+@app.route("/deferred")
+@app.route("/rejected-ed")
+def deferred_landing():
+    """Decision-season landing page (2026-12-01, batch 2). For seniors who just got
+    deferred or turned down in an early round and have until ~Jan 1 to fix the rest
+    of the list. Candor has no per-school deferral data, so this page states no
+    deferral numbers at all; it routes people into the normal odds + fit flows."""
+    from html import escape as _esc
+    rejected = request.path.startswith("/rejected")
+    if rejected:
+        head = "ED said no. Your list still has a month."
+        lede = ("It stings, and it's final for that school this year. But most of your applications "
+                "haven't been read yet. What you do before January 1 matters more than the email you just got.")
+    else:
+        head = "Got deferred? Here's what to do before January 1."
+        lede = ("A deferral isn't a no. They're moving you to the regular pool and reading you again. "
+                "At the most selective schools, though, most deferred students don't end up getting in, "
+                "so the rest of your list matters more this month than the deferral does.")
+    opts = "".join(f'<option value="{_esc(c["name"])}"></option>' for c in COLLEGES)
+    slug_map = {c["name"]: c["slug"] for c in COLLEGES}
+    import json as _json
+    slug_js = _json.dumps(slug_map).replace("</", "<\\/")
+    utm = "utm_source=deferred_page&utm_medium=landing"
+    body = f"""
+<div class="card" style="max-width:640px;margin:3vh auto 0">
+  <div style="font-size:.78em;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--teal);margin-bottom:8px">Decision season</div>
+  <h1 style="margin:0 0 12px;font-size:1.9em;line-height:1.15">{head}</h1>
+  <p class="muted" style="margin:0 0 22px;line-height:1.6">{lede}</p>
+
+  <h2 style="font-size:1.1em;margin:0 0 8px">1. Check your odds at the schools you're still waiting on</h2>
+  <p class="muted" style="margin:0 0 10px;line-height:1.55">Look at each one with fresh eyes. If every school left is a reach, that's the problem to fix, not your essay.</p>
+  <form id="dq" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px" onsubmit="return go()">
+    <input id="dq-in" list="dq-list" placeholder="Type a school, e.g. Northeastern" autocomplete="off"
+      style="flex:1;min-width:220px;padding:12px 14px;border-radius:10px;border:1px solid var(--border-strong);background:transparent;color:inherit;font-size:1em">
+    <datalist id="dq-list">{opts}</datalist>
+    <button class="btn btn-primary" type="submit" style="padding:12px 20px">See my odds &rarr;</button>
+  </form>
+
+  <h2 style="font-size:1.1em;margin:0 0 8px">2. Add a target or two you'd actually be happy at</h2>
+  <p class="muted" style="margin:0 0 10px;line-height:1.55">Most regular deadlines land on January 1 or 15. That's enough time for one or two more good applications, not ten.</p>
+  <a class="btn btn-light" href="/rankings/my-fit?{utm}" style="margin:0 0 22px">Find schools that fit my stats &rarr;</a>
+
+  <h2 style="font-size:1.1em;margin:0 0 8px">3. {'Look at ED II' if rejected else 'Send a short update, if they take one'}</h2>
+  <p class="muted" style="margin:0 0 4px;line-height:1.55">{'A lot of schools have an ED II round with deadlines in early January. If you have a clear second choice, it can be worth it, but only for a school you would commit to.' if rejected else "Check the school's portal. Some want a letter of continued interest, some say send nothing. If they take one, keep it short: one real update since you applied and a straight line that you'd go."}</p>
+
+  <p class="muted" style="font-size:.8em;margin:26px 0 0;line-height:1.5">Candor's odds are estimates built from each school's published Common Data Set numbers. They're a reality check, not a promise.</p>
+</div>
+<script>
+var DQ={slug_js};
+function go(){{var v=document.getElementById('dq-in').value.trim();var s=DQ[v];
+  var lv=v.toLowerCase();
+  if(!s){{var k=Object.keys(DQ).find(function(n){{return n.toLowerCase()===lv;}})
+    ||Object.keys(DQ).find(function(n){{var ln=n.toLowerCase();return lv.length>2&&(ln.indexOf(lv)===0||lv.indexOf(ln)===0);}});s=k&&DQ[k];}}
+  if(!s){{window.location='/colleges?q='+encodeURIComponent(v);return false;}}
+  window.location='/college/'+s+'?{utm}&utm_campaign=deferred';return false;}}
+</script>"""
+    return _page(body, title=("Rejected ED? What to do before January 1 — Candor" if rejected
+                               else "Deferred? What to do before January 1 — Candor"))
 
 
 @app.route("/<slug>")
