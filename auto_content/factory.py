@@ -486,6 +486,57 @@ def make_h2h(dry=False, slug=None):
     return _finish(payload, dry, f"H2H {short}")
 
 
+# ── Comment-first pilot formats (2026-12-01, picked by Instinct; Jasper: "idc up to u") ──
+# Both withhold the payoff on purpose. Our measured breakouts got pushed by TikTok and then
+# died at ~0.8% likes because the slides answered the question. These ask it and stop.
+# Honest framing: the students are invented, so we never claim one "got in".
+def make_decide(dry=False, slug=None):
+    """'You decide' h2h: title, Student A, Student B, then a comment-ask slide. No result slide."""
+    slug = slug if slug in SCHOOLS else (_pick_school(respect_cap=False) or random.choice(SCHOOLS))
+    gA = gen_profile.generate(slug, uid=181)
+    gen_profile.generate(slug, uid=38)
+    short, accent = app._school_brand(slug, gA["name"])
+    lines = random.choice([
+        ["ONLY ONE", "GETS INTO", f"{short}.", "WHICH ONE?"],
+        ["A OR B", "FOR", f"{short}?"],
+        ["YOU'RE THE", f"{short}", "ADMISSIONS OFFICER.", "PICK ONE."],
+        ["WHICH ONE", "WOULD YOU", "ADMIT TO", f"{short}?"],
+    ])
+    ask = ["YOUR PICK?", "COMMENT", "A OR B", "", "THEN RUN YOUR OWN", "ODDS ON", "CANDORADMIT.COM"]
+    tmp = tempfile.mkdtemp(prefix="cren_")
+    s1 = _title_png(slug, lines, [short])
+    s2 = _shot(f"{tmp}/d2.png", f"{LOCAL_URL}/profile/{slug}/export?rkey={CRON_KEY}&clean=1&uid=181&label=STUDENT%20A")
+    s3 = _shot(f"{tmp}/d3.png", f"{LOCAL_URL}/profile/{slug}/export?rkey={CRON_KEY}&clean=1&uid=38&label=STUDENT%20B")
+    s4 = _title_png(slug, ask, ["A OR B", "CANDORADMIT.COM"])
+    payload = dict(school_slug=slug, school_name=f"DECIDE: {gA['name']}", accent=accent,
+                   title_text=" ".join(lines), title_formula="decide", slide3_type="decide",
+                   profile_json=json.dumps(gA["profile"]), odds_text="", grade_text="",
+                   img1=s1, img2=s2, img3=s3, img4=s4, meta={"head_to_head": True, "pilot": "decide"})
+    return _finish(payload, dry, f"DECIDE {short}")
+
+
+def make_rate(dry=False, slug=None, uid=181):
+    """Rate this applicant 1-10: title, stats only (no odds), then a comment-ask slide."""
+    slug = slug if slug in SCHOOLS else (_pick_school(respect_cap=False) or random.choice(SCHOOLS))
+    g = gen_profile.generate(slug, uid=uid)
+    short, accent = app._school_brand(slug, g["name"])
+    lines = random.choice([
+        ["RATE THIS", "APPLICANT", "1-10", f"FOR {short}"],
+        ["BE HONEST.", "1-10,", "DOES THIS KID", f"GET INTO {short}?"],
+        ["SCORE THIS", f"{short}", "APPLICANT.", "1 TO 10."],
+    ])
+    ask = ["YOUR RATING?", "COMMENT", "1-10", "", "WANT YOUR OWN?", "CANDORADMIT.COM"]
+    tmp = tempfile.mkdtemp(prefix="cren_")
+    s1 = _title_png(slug, lines, [short, "1-10"])
+    s2 = _shot(f"{tmp}/r2.png", f"{LOCAL_URL}/profile/{slug}/export?rkey={CRON_KEY}&clean=1&uid={uid}")
+    s3 = _title_png(slug, ask, ["1-10", "CANDORADMIT.COM"])
+    payload = dict(school_slug=slug, school_name=g["name"], accent=accent,
+                   title_text=" ".join(lines), title_formula="rate", slide3_type="rate",
+                   profile_json=json.dumps(g["profile"]), odds_text="", grade_text="",
+                   img1=s1, img2=s2, img3=s3, meta={"pilot": "rate"})
+    return _finish(payload, dry, f"RATE {short}")
+
+
 def _pick_bestfit_seed():
     """Pick a vibe-rich SEED school (sports/Greek-strong per app's own data),
     weighted by real demand + iconic floors, avoiding recent picks. Its real
@@ -821,6 +872,8 @@ def resolve_format(fmt):
         "compare": ("compare", None),
         "h2h":     ("h2h", None),
         "single":  ("single", None),
+        "decide":  ("decide", None),
+        "rate":    ("rate", None),
     }.get((fmt or "").strip().lower(), (None, None))
 
 
@@ -849,7 +902,7 @@ def make_one(dry=False, slug=None, slide3=None, ctype=None, count_toward_cap=Tru
             if single:
                 tot = sum(n for n, _ in single)
                 cperf["single"] = (tot, sum(n * v for n, v in single) / max(1, tot))
-            for st in ("compare", "h2h"):
+            for st in ("compare", "h2h", "decide", "rate"):
                 if st in perf:
                     cperf[st] = perf[st]
             # Re-weighted 2026-08-25 on 237 attributed posts from Aug 12-25, the
@@ -860,7 +913,9 @@ def make_one(dry=False, slug=None, slide3=None, ctype=None, count_toward_cap=Tru
             # compare is the format that has never once broken out across two
             # separate audits (cut 3->2 in July on the same verdict); h2h is 2.5x
             # its average and owns the tail. compare 2 -> 1, h2h 6 -> 8.
-            w = _blend({"single": 6, "compare": 1, "h2h": 8}, cperf)   # lean into "which student gets in" (h2h)
+            # decide/rate: comment-first pilot (2026-12-01). PILOT_W scales both; 0 turns them off.
+            _pw = float(os.environ.get("PILOT_W", "6"))
+            w = _blend({"single": 6, "compare": 1, "h2h": 8, "decide": _pw, "rate": _pw * 0.75}, cperf)   # lean into "which student gets in" (h2h)
             keys = list(w)
             ctype = random.choices(keys, weights=[w[k] for k in keys])[0]
             if ctype == "h2h" and count_toward_cap and _h2h_today() >= H2H_DAILY_CAP:
@@ -884,7 +939,12 @@ def make_one(dry=False, slug=None, slide3=None, ctype=None, count_toward_cap=Tru
         slug = _pick_school(respect_cap=count_toward_cap)
         if slug is None:           # everything hit the cap today -> do a compare
             return make_compare(dry)
-    if ctype == "h2h":
+    if ctype == "decide":
+        with _serial_lock:
+            res = make_decide(dry, slug=slug)
+    elif ctype == "rate":
+        res = make_rate(dry, slug=slug, uid=uid)
+    elif ctype == "h2h":
         if count_toward_cap:
             _bump_h2h()
         with _serial_lock:
@@ -947,6 +1007,10 @@ def text_reminder(made, pending):
         print("  reminder text failed:", e); return False
 
 
+FORCE_CTYPE = (resolve_format(sys.argv[sys.argv.index("--format") + 1])[0]
+               if "--format" in sys.argv else None)
+
+
 def main():
     dry = "--dry" in sys.argv
     n_force = int(sys.argv[sys.argv.index("--n") + 1]) if "--n" in sys.argv else None
@@ -1004,7 +1068,7 @@ def _run_session(dry, n_force, slot_count):
         if workers == 1:
             for i in range(need):
                 try:
-                    cid, _ = make_one(dry=dry)
+                    cid, _ = make_one(dry=dry, ctype=FORCE_CTYPE)
                     if cid:
                         ok += 1
                 except Exception as e:
@@ -1012,7 +1076,7 @@ def _run_session(dry, n_force, slot_count):
         else:
             def _task(i):
                 try:
-                    cid, _ = make_one(dry=dry, uid=uid_pool[i % workers])
+                    cid, _ = make_one(dry=dry, uid=uid_pool[i % workers], ctype=FORCE_CTYPE)
                     return 1 if cid else 0
                 except Exception as e:
                     print(f"  carousel {i} failed: {e}")

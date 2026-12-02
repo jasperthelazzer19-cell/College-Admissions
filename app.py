@@ -22400,7 +22400,31 @@ def _caption_hook(r):
             break
         acct = None
     pool = _CAPTION_POOLS.get(acct) or _CAPTION_FALLBACK
+    # Comment-first pilot formats (2026-12-01): short question CTAs that match the
+    # slide's ask. Still partitioned by account (each account gets its own slice) so
+    # no caption string goes out on two accounts.
+    try:
+        fmt = (r["slide3_type"] or "").strip()
+    except (IndexError, KeyError):
+        fmt = ""
+    if fmt in _PILOT_CAPTIONS:
+        fp = _PILOT_CAPTIONS[fmt]
+        k = _PILOT_ACCTS.index(acct) if acct in _PILOT_ACCTS else 0
+        pool = fp[k::len(_PILOT_ACCTS)] or fp
     return _rnd.Random(seed * 7 + 3).choice(pool)
+
+
+_PILOT_ACCTS = ["@candoradmit.com", "candoradmit19", "@candoradmit"]   # the accounts Instinct posts
+_PILOT_CAPTIONS = {
+    "decide": ["A or B?", "who you picking?", "only one gets in. which?", "you're admissions. pick one",
+               "A or B, no fence sitting", "which one and why?", "be honest, who gets in?",
+               "pick one before you scroll", "comments are gonna split on this", "who you admitting?",
+               "A or B. defend it", "your pick?"],
+    "rate":   ["rate them 1-10", "1-10, be honest", "what's your number?", "would you admit them?",
+               "score this applicant", "rate it. what's missing?", "1-10 and why",
+               "drop your rating", "harsh ratings only", "1-10. what would you change?",
+               "would this get in?", "your rating?"],
+}
 
 
 def _tiktok_post_caption(r):
