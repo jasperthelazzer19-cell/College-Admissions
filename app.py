@@ -16809,6 +16809,203 @@ def admin_attribution():
     return Response(html, mimetype="text/html")
 
 
+_DASH_CACHE = {"t": 0, "html": None}
+_DASH_DEMO_UIDS = "(181,38,9101,9102,9103,9104,9105)"
+
+
+def _dashboard_data(conn):
+    """Everything /admin/dashboard shows. Read-only aggregates (2026-12-02)."""
+    def one(sql, args=()):
+        try:
+            r = conn.execute(sql, args).fetchone()
+            return (r[0] if r else 0) or 0
+        except Exception:
+            return 0
+
+    def rows(sql, args=()):
+        try:
+            return conn.execute(sql, args).fetchall()
+        except Exception:
+            return []
+
+    real_users = (f"(SELECT id FROM users WHERE id NOT IN {_DASH_DEMO_UIDS} "
+                  "AND IFNULL(email,'') NOT LIKE 'video-demo@%')")
+    d = {"kpi": {}}
+    for label, since in (("Today", "-1 days"), ("7 days", "-7 days"), ("30 days", "-30 days")):
+        d["kpi"][label] = {
+            "visitors": one(f"SELECT COUNT(DISTINCT visitor_id) FROM human_visits WHERE ts >= datetime('now','{since}')"),
+            "signups": one(f"SELECT COUNT(*) FROM users WHERE id IN {real_users} AND created_at >= datetime('now','{since}')"),
+            "paid": one(f"SELECT COUNT(*) FROM users WHERE id IN {real_users} AND is_paid=1 AND created_at >= datetime('now','{since}')"),
+        }
+    d["paid_total"] = one("SELECT COUNT(*) FROM users WHERE is_paid=1")
+    d["mrr"] = d["paid_total"] * 3
+
+    # 30-day daily series (UTC days)
+    vis = {r[0]: r[1] for r in rows("SELECT date(ts), COUNT(DISTINCT visitor_id) FROM human_visits "
+                                    "WHERE ts >= datetime('now','-30 days') GROUP BY 1")}
+    sig = {r[0]: r[1] for r in rows(f"SELECT date(created_at), COUNT(*) FROM users WHERE id IN {real_users} "
+                                    "AND created_at >= datetime('now','-30 days') GROUP BY 1")}
+    days = [r[0] for r in rows("WITH RECURSIVE d(x) AS (SELECT date('now','-29 days') UNION ALL "
+                               "SELECT date(x,'+1 day') FROM d WHERE x < date('now')) SELECT x FROM d")]
+    d["series"] = [(x, vis.get(x, 0), sig.get(x, 0)) for x in days]
+
+    # Where signups come from: first-touch attribution (visits) + users.signup_src
+    d["sources"] = {}
+    for label, since in (("7 days", "-7 days"), ("30 days", "-30 days")):
+        agg = {}
+        for s, m, c, n in rows("SELECT IFNULL(source,''), IFNULL(medium,''), IFNULL(campaign,''), COUNT(*) "
+                               f"FROM attribution WHERE ts >= datetime('now','{since}') GROUP BY 1,2,3"):
+            agg.setdefault("/".join([s, m, c]), [0, 0, 0])[0] += n
+        for src, paid in rows(f"SELECT IFNULL(signup_src,''), is_paid FROM users WHERE id IN {real_users} "
+                              f"AND created_at >= datetime('now','{since}')"):
+            key = "/".join((src.split("/") + ["", "", ""])[:3]) if src else "(direct / no tag)"
+            a = agg.setdefault(key, [0, 0, 0])
+            a[1] += 1
+            a[2] += 1 if paid else 0
+        d["sources"][label] = sorted(agg.items(), key=lambda kv: (-kv[1][1], -kv[1][0]))
+
+    # Paywall funnel, 30 days
+    U = (f"(SELECT id FROM users WHERE id IN {real_users} AND created_at >= datetime('now','-30 days'))")
+    UW = (f"(SELECT id FROM users WHERE id IN {U} AND IFNULL(unlimited,0)=0)")
+    d["funnel"] = [
+        ("Signed up", one(f"SELECT COUNT(*) FROM {U}")),
+        ("Finished profile", one(f"SELECT COUNT(DISTINCT user_id) FROM profiles WHERE user_id IN {U}")),
+        ("Ran 1+ school", one(f"SELECT COUNT(DISTINCT user_id) FROM saved_chances WHERE user_id IN {U}")),
+        ("Hit 5-school wall", one(f"SELECT COUNT(*) FROM (SELECT user_id FROM saved_chances WHERE user_id IN {UW} "
+                                  "GROUP BY user_id HAVING COUNT(DISTINCT college_slug) >= 5)")),
+        ("Viewed upgrade/pricing", one(f"SELECT COUNT(DISTINCT user_id) FROM page_visits WHERE user_id IN {U} "
+                                       "AND path IN ('/upgrade','/pricing','/pricing/','/premium')")),
+        ("Entered card", one(f"SELECT COUNT(*) FROM users WHERE id IN {U} AND IFNULL(stripe_customer_id,'')!=''")),
+        ("Paid", one(f"SELECT COUNT(*) FROM users WHERE id IN {U} AND is_paid=1")),
+    ]
+
+    # Content: carousels per account, last 7 days
+    rel = {r[0]: r[1] for r in rows("SELECT assigned_account, COUNT(*) FROM content_queue "
+                                    "WHERE released_at >= datetime('now','-7 days') GROUP BY 1")}
+    pst = {r[0]: r[1] for r in rows("SELECT posted_account, COUNT(*) FROM content_queue WHERE status='posted' "
+                                    "AND posted_at >= datetime('now','-7 days') GROUP BY 1")}
+    d["content"] = sorted(((a or "(none)", rel.get(a, 0), pst.get(a, 0)) for a in set(rel) | set(pst)),
+                          key=lambda t: -t[2])
+    d["pending"] = one("SELECT COUNT(*) FROM content_queue WHERE status='pending'")
+    import time as _t
+    wk = int(_t.time()) - 7 * 86400
+    d["tiktok"] = [(r[0] or r[1][:8], r[2], r[3] or 0, r[4] or 0) for r in rows(
+        "SELECT a.label, a.open_id, a.last_pull_at, "
+        "(SELECT SUM(view_count) FROM tiktok_posts p WHERE p.open_id=a.open_id AND p.create_time >= ?), "
+        "(SELECT COUNT(*) FROM tiktok_posts p WHERE p.open_id=a.open_id AND p.create_time >= ?) "
+        "FROM tiktok_accounts a ORDER BY a.last_pull_at DESC", (wk, wk))]
+
+    d["share"] = {lab: one("SELECT COUNT(*) FROM attribution WHERE (medium='share' OR source='share') "
+                           f"AND ts >= datetime('now','{s}')") for lab, s in (("7 days", "-7 days"), ("30 days", "-30 days"))}
+    d["share_signups"] = one(f"SELECT COUNT(*) FROM users WHERE id IN {real_users} AND signup_src LIKE '%/share/%' "
+                             "AND created_at >= datetime('now','-30 days')")
+    d["deferred"] = {lab: one("SELECT COUNT(DISTINCT visitor_id) FROM human_visits WHERE path IN ('/deferred','/rejected-ed') "
+                              f"AND ts >= datetime('now','{s}')") for lab, s in (("7 days", "-7 days"), ("30 days", "-30 days"))}
+    return d
+
+
+@app.route("/admin/dashboard")
+def admin_dashboard():
+    """One-screen growth dashboard for Jasper's phone (2026-12-02). Read-only, cached 5 min."""
+    if not (_key_eq(request.args.get("key"), ADMIN_KEY) or _is_creator() or _autopilot_authed()):
+        abort(404)
+    import time as _t
+    from html import escape as E
+    if _DASH_CACHE["html"] and _t.time() - _DASH_CACHE["t"] < 300 and request.args.get("fresh") != "1":
+        return Response(_DASH_CACHE["html"], mimetype="text/html")
+    with db() as conn:
+        d = _dashboard_data(conn)
+
+    def pct(a, b):
+        return f"{(100.0 * a / b):.0f}%" if b else "–"
+
+    kpi = "".join(
+        f"<div class='card'><div class='lab'>{E(lab)}</div>"
+        f"<div class='row'><span>Visitors</span><b>{v['visitors']:,}</b></div>"
+        f"<div class='row'><span>Signups</span><b>{v['signups']:,}</b></div>"
+        f"<div class='row'><span>New paid</span><b>{v['paid']}</b></div></div>"
+        for lab, v in d["kpi"].items())
+
+    # inline SVG chart: visitors (teal bars) + signups (amber line)
+    W, H, P = 640, 180, 24
+    s = d["series"] or [("", 0, 0)]
+    mv = max([x[1] for x in s] + [1])
+    ms = max([x[2] for x in s] + [1])
+    bw = (W - 2 * P) / len(s)
+    bars = "".join(
+        f"<rect x='{P + i * bw + 1:.1f}' y='{H - P - (x[1] / mv) * (H - 2 * P):.1f}' width='{max(bw - 2, 1):.1f}' "
+        f"height='{(x[1] / mv) * (H - 2 * P):.1f}' fill='#2dd4bf' opacity='.55'><title>{x[0]}: {x[1]} visitors, {x[2]} signups</title></rect>"
+        for i, x in enumerate(s))
+    pts = " ".join(f"{P + i * bw + bw / 2:.1f},{H - P - (x[2] / ms) * (H - 2 * P):.1f}" for i, x in enumerate(s))
+    chart = (f"<svg viewBox='0 0 {W} {H}' style='width:100%;height:auto'>{bars}"
+             f"<polyline points='{pts}' fill='none' stroke='#fbbf24' stroke-width='2.5'/>"
+             f"<text x='{P}' y='14' fill='#7c8aa0' font-size='12'>max {mv} visitors/day · max {ms} signups/day</text>"
+             f"<text x='{P}' y='{H - 6}' fill='#7c8aa0' font-size='11'>{E(s[0][0])}</text>"
+             f"<text x='{W - P}' y='{H - 6}' fill='#7c8aa0' font-size='11' text-anchor='end'>{E(s[-1][0])}</text></svg>")
+
+    def src_table(items):
+        if not items:
+            return "<p class='muted'>Nothing tagged yet.</p>"
+        tr = "".join(f"<tr><td>{E(k)}</td><td>{v[0]}</td><td>{v[1]}</td><td>{v[2]}</td></tr>" for k, v in items[:15])
+        return ("<table><tr class='h'><td>source/medium/campaign</td><td>Visits</td><td>Signups</td><td>Paid</td></tr>"
+                + tr + "</table>")
+
+    srcs = "".join(f"<h3>{E(lab)}</h3>{src_table(items)}" for lab, items in d["sources"].items())
+    f0 = d["funnel"][0][1]
+    fun = "".join(
+        f"<tr><td>{E(n)}</td><td><b>{c}</b></td><td>{pct(c, f0)}</td>"
+        f"<td>{pct(c, d['funnel'][i - 1][1]) if i else ''}</td></tr>" for i, (n, c) in enumerate(d["funnel"]))
+    cont = "".join(f"<tr><td>{E(a)}</td><td>{r}</td><td>{p}</td></tr>" for a, r, p in d["content"]) \
+        or "<tr><td colspan=3 class='muted'>No releases in 7 days.</td></tr>"
+    import datetime as _dt
+    now = _dt.datetime.utcnow()
+    tt_rows = []
+    for lab, last, views, n in d["tiktok"]:
+        stale = True
+        try:
+            stale = (now - _dt.datetime.fromisoformat(str(last)[:19])).days >= 2
+        except Exception:
+            pass
+        flag = " <span class='warn'>stale</span>" if stale else ""
+        tt_rows.append(f"<tr><td>{E(str(lab))}</td><td>{E(str(last or 'never')[:16])}{flag}</td>"
+                       f"<td>{'–' if stale else f'{views:,}'}</td><td>{'–' if stale else n}</td></tr>")
+    tt = "".join(tt_rows) or "<tr><td colspan=4 class='muted'>No connected accounts.</td></tr>"
+
+    html = f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Candor dashboard</title><style>
+body{{font-family:system-ui,-apple-system,sans-serif;background:#0a131c;color:#e9eef5;max-width:760px;margin:0 auto;padding:22px 14px 60px}}
+h1{{font-size:1.4em;margin:0 0 4px}} h2{{font-size:1.05em;margin:28px 0 8px;color:#5eead4}} h3{{font-size:.9em;margin:14px 0 6px;color:#9fb0c6}}
+.muted{{color:#7c8aa0}} .grid{{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}}
+.card{{background:#111d29;border:1px solid #1d2a3d;border-radius:12px;padding:10px 12px}}
+.lab{{color:#7c8aa0;font-size:.75em;text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px}}
+.row{{display:flex;justify-content:space-between;font-size:.88em;padding:2px 0}} .row b{{font-size:1.05em}}
+.big{{font-size:1.6em;font-weight:700}} table{{width:100%;border-collapse:collapse;font-size:.85em}}
+td{{padding:6px 4px;border-top:1px solid #1d2a3d;word-break:break-word}} tr.h td{{color:#7c8aa0;border-top:0;font-size:.85em}}
+.warn{{background:#7c2d12;color:#fed7aa;border-radius:6px;padding:1px 6px;font-size:.8em}}
+@media(max-width:520px){{.grid{{grid-template-columns:1fr}}}}
+</style></head><body>
+<h1>Candor dashboard</h1><div class="muted" style="font-size:.8em">Updated {now:%b %d %H:%M} UTC · cached 5 min · demo accounts excluded</div>
+<div class="card" style="margin:14px 0;display:flex;justify-content:space-between;align-items:center">
+<div><div class="lab">MRR (paid × $3)</div><div class="big">${d['mrr']:,}</div></div>
+<div style="text-align:right"><div class="lab">Paying users</div><div class="big">{d['paid_total']}</div></div></div>
+<div class="grid">{kpi}</div>
+<h2>Last 30 days</h2><div class="card">{chart}<div class="muted" style="font-size:.75em">Teal bars = real visitors · amber line = signups (UTC days)</div></div>
+<h2>Where signups come from</h2><div class="card">{srcs}</div>
+<h2>Paywall funnel (30 days)</h2><div class="card"><table><tr class="h"><td>Step</td><td>Users</td><td>of signups</td><td>of prev</td></tr>{fun}</table>
+<div class="muted" style="font-size:.75em;margin-top:6px">Wall excludes old unlimited accounts. "Entered card" is the trial start proxy (Stripe holds the real trial state).</div></div>
+<h2>Content (7 days)</h2><div class="card"><table><tr class="h"><td>Account</td><td>Released</td><td>Posted</td></tr>{cont}</table>
+<div class="muted" style="font-size:.75em;margin-top:6px">{d['pending']} carousels waiting in the queue.</div></div>
+<h2>TikTok views (posts from last 7 days)</h2><div class="card"><table><tr class="h"><td>Account</td><td>Last pull</td><td>Views</td><td>Posts</td></tr>{tt}</table>
+<div class="muted" style="font-size:.75em;margin-top:6px">"Stale" = the TikTok API hasn't pulled this account in 2+ days, so its numbers aren't shown.</div></div>
+<h2>Share card + deferral page</h2><div class="card">
+<div class="row"><span>Visits from shared odds cards (7d / 30d)</span><b>{d['share']['7 days']} / {d['share']['30 days']}</b></div>
+<div class="row"><span>Signups from shared cards (30d)</span><b>{d['share_signups']}</b></div>
+<div class="row"><span>/deferred + /rejected-ed visitors (7d / 30d)</span><b>{d['deferred']['7 days']} / {d['deferred']['30 days']}</b></div></div>
+</body></html>"""
+    _DASH_CACHE.update(t=_t.time(), html=html)
+    return Response(html, mimetype="text/html")
+
+
 @app.route("/admin/link-clicks")
 def admin_link_clicks():
     if not _is_creator():
