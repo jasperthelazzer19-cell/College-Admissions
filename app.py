@@ -16923,7 +16923,10 @@ def wrapped_page():
     js = """<script>(function(){
 var S=[].slice.call(document.querySelectorAll('.wr .sl')),B=[].slice.call(document.querySelectorAll('.wr .bars i')),k=0,T;
 function show(i){k=Math.max(0,Math.min(S.length-1,i));S.forEach(function(s,j){s.classList.toggle('on',j===k);});
- B.forEach(function(b,j){b.className=j<k?'done':(j===k?'on':'');});clearTimeout(T);if(k<S.length-1)T=setTimeout(function(){show(k+1);},6000);}
+ B.forEach(function(b,j){b.className=j<k?'done':(j===k?'on':'');});clearTimeout(T);if(k<S.length-1)T=setTimeout(function(){show(k+1);},6000);
+ var P=document.getElementById('wrPrev'),N=document.getElementById('wrNext');if(P)P.disabled=(k===0);if(N)N.disabled=(k===S.length-1);}
+document.addEventListener('click',function(e){var t=e.target.closest('#wrPrev,#wrNext');if(!t)return;e.stopPropagation();show(k+(t.id==='wrNext'?1:-1));},true);
+document.addEventListener('keydown',function(e){if(e.key==='ArrowRight')show(k+1);if(e.key==='ArrowLeft')show(k-1);});
 document.querySelector('.wr').addEventListener('click',function(e){if(e.target.closest('a,button'))return;
  if(e.clientX<window.innerWidth*0.3)show(k-1);else show(k+1);});
 show(0);
@@ -16945,7 +16948,13 @@ btn.addEventListener('click',function(){draw().toBlob(function(blob){var f=new F
  if(navigator.clipboard){navigator.clipboard.writeText(D.url).catch(function(){});}btn.textContent='Saved. Link copied too';},'image/png');});
 })();</script>""".replace("__DATA__", share)
     body = css + f'<div class="wr"><div class="bars">{bars}</div><a class="x" href="/colleges" aria-label="Close">&times;</a>' \
-        + "".join(slides) + '<div class="tap">Tap to continue</div></div>' + js
+        + "".join(slides) + '<div class="tap">Tap to continue</div>' \
+        + '<button class="wrnav wrprev" id="wrPrev" type="button" aria-label="Previous slide">&#8249;</button>' \
+        + '<button class="wrnav wrnext" id="wrNext" type="button" aria-label="Next slide">&#8250;</button></div>' \
+        + '<style>.wrnav{position:fixed;top:50%;transform:translateY(-50%);z-index:20;width:48px;height:48px;border-radius:50%;' \
+          'border:1px solid rgba(255,255,255,.25);background:rgba(10,20,30,.55);color:#e9eef5;font-size:30px;line-height:44px;' \
+          'cursor:pointer;backdrop-filter:blur(6px)}.wrprev{left:12px}.wrnext{right:12px}.wrnav:disabled{opacity:.25;cursor:default}</style>' \
+        + js
     return _page(body, title="Your 2026 College Wrapped — Candor")
 
 
