@@ -90,6 +90,8 @@ OUTBOX = os.path.expanduser("~/Pictures/candor-handoff")
 
 
 def text_instinct(body):
+    if body.startswith("-"):   # osascript reads a leading "-" in argv as an option and dies
+        body = "​" + body
     subprocess.run(["osascript", "-e", _SEND_TEXT, body, INSTINCT_NUMBER], check=True, timeout=30)
 
 
