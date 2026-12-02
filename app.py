@@ -16703,6 +16703,9 @@ _TT_BIO = {"com": "candoradmit.com", "19": "candoradmit19", "main": "candoradmit
 def tt_bio_link(code):
     if code == "deferred":     # typed on mid-December decision-day slides
         return redirect("/deferred?utm_source=tiktok&utm_medium=slide&utm_campaign=deferred", code=302)
+    if code in ("ig", "yt"):   # 2026-12-01: Instagram + YouTube accounts Instinct runs
+        src = {"ig": "instagram", "yt": "youtube"}[code]
+        return redirect(f"/?utm_source={src}&utm_medium=bio&utm_campaign={src}", code=302)
     acct = _TT_BIO.get(code)
     if not acct:
         return redirect("/?utm_source=tiktok&utm_medium=bio", code=302)
