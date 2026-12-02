@@ -11868,16 +11868,6 @@ footer{border-top:1px solid var(--border);padding:56px 0 40px}
   </div>
 </div></div></section>
 
-<!-- SOCIAL PROOF -->
-<section><div class="wrap center">
-  <h2>Built for students who want the truth.</h2>
-  <div class="tgrid">
-    <div class="tcard"><div class="stars">★★★★★</div><p>"Every other calculator told me I had a 40% shot at schools that take 5%. Candor was the first one that didn't lie to me."</p><div class="who">Maya R., junior</div></div>
-    <div class="tcard"><div class="stars">★★★★★</div><p>"The C7 breakdown changed my whole list. I finally knew which schools actually cared about my essays vs. my scores."</p><div class="who">Devin K., senior</div></div>
-    <div class="tcard"><div class="stars">★★★★★</div><p>"My counselor uses it with me now. The grade gave me a real plan instead of vague 'do more clubs' advice."</p><div class="who">Priya S., junior</div></div>
-  </div>
-</div></section>
-
 <!-- FINAL CTA -->
 <section class="final"><div class="wrap">
   <h2>Stop guessing. Know.</h2>
