@@ -17089,7 +17089,7 @@ def wrapped_page():
                 bd, bc = mo["busiest"]
                 extra = f"<p>Your busiest day was {bd.strftime('%b')} {bd.day}: {bc} checks.</p>"
             slides.append(f"""<div class="sl s3"><div class="k">Your season, this fall</div>
-<h2>It started on {ft.strftime('%b')} {ft.day}</h2><p>with {E(fname)}.</p>{extra}</div>""")
+<h2>It started on <span style="white-space:nowrap">{ft.strftime('%b')} {ft.day}</span></h2><p>with {E(fname)}.</p>{extra}</div>""")
         slides.append(f"""<div class="sl s1"><div class="k">This season you checked</div>
 <div class="big">{d['n']}</div><h2>schools</h2><p>That's {d['n']} different places you pictured yourself.</p></div>""")
         if sum(sh.values()):
