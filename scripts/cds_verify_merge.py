@@ -72,8 +72,16 @@ def identity_ok(slug, rec):
     got = rec.get("institution")
     if not got:
         return True, ""                      # unknown -> don't block, but flag upstream
-    want = _norm(NAMES.get(slug, slug))
+    # Candor stores some schools by acronym ("NYU"), but a CDS names itself in full
+    # ("New York University"), so the word overlap was empty and every acronym school
+    # was false-rejected (2026-10-21 run). Compare against the full legal name instead;
+    # the state-qualifier guard below still applies to it, so University of South
+    # Carolina can't pass as USC.
+    want_name = FULL_NAMES.get(slug, NAMES.get(slug, slug))
+    want = _norm(want_name)
     have = _norm(got)
+    if re.search(r"technolog", got, re.I):   # "Georgia Institute of Technology" is "Georgia Tech"
+        have |= {"tech"}
     if not want:
         return True, ""
     overlap = want & have
@@ -90,17 +98,47 @@ def identity_ok(slug, rec):
             "mexico", "york", "carolina", "dakota", "ohio", "oklahoma", "oregon",
             "pennsylvania", "rhode", "tennessee", "texas", "utah", "vermont", "virginia",
             "washington", "wisconsin", "wyoming"}
+    # Sharing only a state word isn't identity either: Georgia Gwinnett shares
+    # "georgia" with Georgia Tech, any UC campus shares "california" with UCLA.
+    core_want = want - QUAL
+    # _norm drops "state", so check it raw: "State University of New York" is not NYU.
+    if re.search(r"\bstate\b", got, re.I) and not re.search(r"\bstate\b", want_name, re.I):
+        return False, f"claims to be {got!r} (a state school), expected {want_name!r}"
+    if overlap and core_want and not (overlap - QUAL):
+        return False, f"claims to be {got!r}, shares only {sorted(overlap)} with {want_name!r}"
     extra = {e for e in (have - want) & QUAL if not any(len(w) >= 4 and e.startswith(w) for w in want)}
-    full_want = set(re.sub(r"[^a-z ]", " ", (NAMES.get(slug, slug) + " " + str(CUR.get(slug, {}).get("state", ""))).lower()).split())
+    full_want = set(re.sub(r"[^a-z ]", " ", (want_name + " " + str(CUR.get(slug, {}).get("state", ""))).lower()).split())
     if overlap and extra - full_want:
-        return False, f"claims to be {got!r} (extra qualifier {sorted(extra - full_want)}), expected {NAMES.get(slug, slug)!r}"
+        return False, f"claims to be {got!r} (extra qualifier {sorted(extra - full_want)}), expected {want_name!r}"
     if overlap:
         return True, ""
-    # accept an acronym match (MIT, UCLA, NYU) before rejecting
-    acro = "".join(w[0] for w in sorted(want))
-    if len(want) > 1 and acro and acro in re.sub(r"[^a-z]", "", got.lower()):
-        return True, ""
-    return False, f"claims to be {got!r}, expected {NAMES.get(slug, slug)!r}"
+    return False, f"claims to be {got!r}, expected {want_name!r}"
+
+
+# Full legal names for schools Candor stores by acronym (see identity_ok).
+FULL_NAMES = {
+    "mit": "Massachusetts Institute of Technology",
+    "usc": "University of Southern California",
+    "nyu": "New York University",
+    "ucla": "University of California, Los Angeles",
+    "uva": "University of Virginia",
+    "gwu": "George Washington University",
+    "rpi": "Rensselaer Polytechnic Institute",
+    "wpi": "Worcester Polytechnic Institute",
+    "lsu": "Louisiana State University",
+    "byu": "Brigham Young University",
+    "tcu": "Texas Christian University",
+    "smu": "Southern Methodist University",
+    "vcu": "Virginia Commonwealth University",
+    "utsa": "University of Texas at San Antonio",
+    "unlv": "University of Nevada, Las Vegas",
+    "umbc": "University of Maryland, Baltimore County",
+    "rit": "Rochester Institute of Technology",
+    "njit": "New Jersey Institute of Technology",
+    "ncat": "North Carolina Agricultural and Technical State University",
+    "oxy": "Occidental College",
+    "belmont": "Belmont University",
+}
 
 
 def plausible(rec):
