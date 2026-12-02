@@ -16831,7 +16831,7 @@ def _dashboard_data(conn):
     real_users = (f"(SELECT id FROM users WHERE id NOT IN {_DASH_DEMO_UIDS} "
                   "AND IFNULL(email,'') NOT LIKE 'video-demo@%')")
     d = {"kpi": {}}
-    for label, since in (("Today", "-1 days"), ("7 days", "-7 days"), ("30 days", "-30 days")):
+    for label, since in (("Last 24h", "-1 days"), ("7 days", "-7 days"), ("30 days", "-30 days")):
         d["kpi"][label] = {
             "visitors": one(f"SELECT COUNT(DISTINCT visitor_id) FROM human_visits WHERE ts >= datetime('now','{since}')"),
             "signups": one(f"SELECT COUNT(*) FROM users WHERE id IN {real_users} AND created_at >= datetime('now','{since}')"),
