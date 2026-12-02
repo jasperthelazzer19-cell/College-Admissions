@@ -90,6 +90,11 @@ OUTBOX = os.path.expanduser("~/Pictures/candor-handoff")
 
 
 def text_instinct(body):
+    # Every automated text must start "Claude:". The @claude line and the approval rule
+    # tell Jasper's own (from-me) texts apart from ours by that prefix, so an unprefixed
+    # text that quotes an APPROVE code would read as Jasper approving it.
+    if not body.lstrip().startswith("Claude:"):
+        body = "Claude: " + body
     if body.startswith("-"):   # osascript reads a leading "-" in argv as an option and dies
         body = "​" + body
     subprocess.run(["osascript", "-e", _SEND_TEXT, body, INSTINCT_NUMBER], check=True, timeout=30)
