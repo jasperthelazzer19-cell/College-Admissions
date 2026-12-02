@@ -8066,6 +8066,22 @@ def _ranking_detail_computed_html(r):
 """, title=f"{r['title']} — Candor")
 
 
+def _myfit_prof(profile):
+    """The profile dict compute_my_fit expects (shared by My Fit and Wrapped)."""
+    keys_raw = ("uw_gpa", "weighted_gpa", "gpa_freshman", "gpa_sophomore", "gpa_junior", "gpa_senior",
+                "sat", "act", "major", "state", "school_type", "ecs", "leadership", "awards",
+                "pref_weather", "pref_setting", "pref_size", "pref_greek", "pref_sports",
+                "pref_major_strength", "pref_class_size", "pref_prestige", "pref_cost",
+                "pref_diversity", "pref_party", "pref_research", "pref_career_intensity")
+    keys_bool = ("legacy", "first_gen", "athlete", "no_aps_offered", "aps_offered_not_taken",
+                 "no_ibs_offered", "ibs_offered_not_taken", "is_international")
+    keys_str = ("legacy_schools", "aps", "ibs", "pref_weights")
+    d = {k: profile.get(k) for k in keys_raw}
+    d.update({k: bool(profile.get(k)) for k in keys_bool})
+    d.update({k: profile.get(k) or "" for k in keys_str})
+    return d
+
+
 def my_fit_html():
     user = current_user()
     profile = get_profile(user["id"])
@@ -8080,33 +8096,7 @@ def my_fit_html():
   <a class="btn btn-primary" href="/profile">Edit profile &rarr;</a>
 </div>
 """, title="My Fit — Candor")
-    prof = {
-        "uw_gpa": profile.get("uw_gpa"), "weighted_gpa": profile.get("weighted_gpa"),
-        "gpa_freshman": profile.get("gpa_freshman"), "gpa_sophomore": profile.get("gpa_sophomore"),
-        "gpa_junior": profile.get("gpa_junior"), "gpa_senior": profile.get("gpa_senior"),
-        "sat": profile.get("sat"), "act": profile.get("act"),
-        "major": profile.get("major"), "state": profile.get("state"), "school_type": profile.get("school_type"),
-        "ecs": profile.get("ecs"), "leadership": profile.get("leadership"), "awards": profile.get("awards"),
-        "legacy": bool(profile.get("legacy")), "first_gen": bool(profile.get("first_gen")), "athlete": bool(profile.get("athlete")),
-        "legacy_schools": profile.get("legacy_schools") or "",
-        "aps": profile.get("aps") or "",
-        "no_aps_offered": bool(profile.get("no_aps_offered")),
-        "aps_offered_not_taken": bool(profile.get("aps_offered_not_taken")),
-        "ibs": profile.get("ibs") or "",
-        "no_ibs_offered": bool(profile.get("no_ibs_offered")),
-        "ibs_offered_not_taken": bool(profile.get("ibs_offered_not_taken")),
-        "pref_weather": profile.get("pref_weather"), "pref_setting": profile.get("pref_setting"),
-        "pref_size": profile.get("pref_size"), "pref_greek": profile.get("pref_greek"),
-        "pref_sports": profile.get("pref_sports"), "pref_major_strength": profile.get("pref_major_strength"),
-        "pref_class_size": profile.get("pref_class_size"), "pref_prestige": profile.get("pref_prestige"),
-        "pref_cost": profile.get("pref_cost"),
-        "pref_diversity": profile.get("pref_diversity"),
-        "pref_party": profile.get("pref_party"),
-        "pref_research": profile.get("pref_research"),
-        "pref_career_intensity": profile.get("pref_career_intensity"),
-        "is_international": bool(profile.get("is_international")),
-        "pref_weights": profile.get("pref_weights") or "",
-    }
+    prof = _myfit_prof(profile)
     scored = []
     vetoed_count = 0
     for c in COLLEGES:
@@ -16827,6 +16817,177 @@ def _wrapped_data(uid):
     }
 
 
+# ── Wrapped extras (2026-12-02, round 2) ─────────────────────────────────────
+_WR_CACHE = {}          # key -> (expires_ts, value); 1h TTL for site-wide aggregates
+
+def _wr_cached(key, ttl, fn):
+    import time as _t
+    hit = _WR_CACHE.get(key)
+    if hit and hit[0] > _t.time():
+        return hit[1]
+    try:
+        val = fn()
+    except Exception as e:
+        print(f"wrapped aggregate {key} failed: {e}")
+        val = None
+    _WR_CACHE[key] = (_t.time() + ttl, val)
+    return val
+
+
+_WR_FAMILIES = [   # (family label, keywords) — first match wins
+    ("Business", ("business", "entrepreneur", "finance", "marketing", "accounting", "management", "commerce")),
+    ("Computer Science", ("computer", "software", "data science", "informatics", "cs", "artificial intelligence")),
+    ("Engineering", ("engineer",)),
+    ("Pre-Med & Health", ("pre-med", "premed", "nursing", "health", "medicine", "biomedical", "neuroscience", "kinesiology", "public health")),
+    ("Biology & Life Sciences", ("biology", "biochem", "life science", "ecology", "genetics")),
+    ("Economics", ("economics", "econ")),
+    ("Political Science & Law", ("political", "government", "law", "international relations", "public policy")),
+    ("Psychology", ("psych",)),
+    ("Math & Physics", ("math", "physics", "statistics", "astronomy")),
+    ("Chemistry", ("chem",)),
+    ("Communications & Media", ("communication", "journalism", "media", "film", "advertising")),
+    ("Arts & Design", ("art", "design", "music", "theater", "theatre", "architecture", "dance")),
+    ("English & Humanities", ("english", "history", "philosophy", "literature", "classics", "writing", "humanities")),
+    ("Environmental Science", ("environment", "sustainab", "earth")),
+]
+
+def _wr_family(major):
+    m = (major or "").strip().lower()
+    if not m or m in ("undecided", "undeclared", "none", "n/a"):
+        return None
+    for fam, kws in _WR_FAMILIES:
+        if any(k == m or (len(k) > 3 and k in m) or (len(k) <= 3 and k in m.split()) for k in kws):
+            return fam
+    return None
+
+
+def _wr_major_stats():
+    """{family: count} over real users' profiles (demo uids excluded)."""
+    with db() as conn:
+        rows = conn.execute("SELECT user_id, major FROM profiles").fetchall()
+    out = {}
+    for r in rows:
+        if r["user_id"] in RENDER_DEMO_UIDS:
+            continue
+        f = _wr_family(r["major"])
+        if f:
+            out[f] = out.get(f, 0) + 1
+    return out
+
+
+def _wr_school_counts():
+    """Sorted list of distinct-schools-checked per real user (≥1)."""
+    with db() as conn:
+        rows = conn.execute("SELECT user_id, COUNT(DISTINCT college_slug) n FROM saved_chances "
+                            "WHERE user_id IS NOT NULL GROUP BY user_id").fetchall()
+    return sorted(r["n"] for r in rows if r["user_id"] not in RENDER_DEMO_UIDS and r["n"] >= 1)
+
+
+def _wrapped_personality(d, major):
+    sh, n = d["shape"], d["n"]
+    top_runs = (d["top"] or {}).get("runs", 0)
+    tot = sum(sh.values()) or 1
+    if top_runs >= 6 and top_runs >= n:
+        t, line = "The Loyalist", "One school had your heart and you kept checking on it."
+    elif n >= 12:
+        t, line = "The Explorer", "You looked everywhere before deciding where you fit."
+    elif sh["reach"] / tot >= 0.6:
+        t, line = "The Reach Dreamer", "You aimed high and didn't apologize for it."
+    elif sh["safety"] / tot >= 0.5:
+        t, line = "The Safety Collector", "You like knowing you've got options. Smart."
+    else:
+        t, line = "The Strategist", "Reaches, targets and safeties. You built a real list."
+    fam = _wr_family(major)
+    flavor = {"Business": "with a Builder streak", "Computer Science": "with an Engineer's brain",
+              "Engineering": "with an Engineer's brain", "Pre-Med & Health": "and a Future Doctor"}.get(fam)
+    return t, line, flavor
+
+
+def _wrapped_moments(uid):
+    from zoneinfo import ZoneInfo
+    with db() as conn:
+        rows = conn.execute("SELECT college_slug, ts FROM calc_runs WHERE user_id=? ORDER BY ts", (uid,)).fetchall()
+    pt, utc = ZoneInfo("America/Los_Angeles"), ZoneInfo("UTC")
+    out = {"first": None, "late": 0, "busiest": None}
+    days = {}
+    for r in rows:
+        try:
+            t = datetime.strptime(str(r["ts"])[:19], "%Y-%m-%d %H:%M:%S").replace(tzinfo=utc).astimezone(pt)
+        except Exception:
+            continue
+        if out["first"] is None and r["college_slug"] in COLLEGES_BY_SLUG:
+            out["first"] = (t, COLLEGES_BY_SLUG[r["college_slug"]]["name"])
+        if 0 <= t.hour < 4:
+            out["late"] += 1
+        days[t.date()] = days.get(t.date(), 0) + 1
+    if days:
+        day, cnt = max(days.items(), key=lambda kv: (kv[1], kv[0]))
+        if cnt >= 3:
+            out["busiest"] = (day, cnt)
+    return out
+
+
+def _wrapped_fit_picks(profile, exclude, k=3):
+    if not profile or profile.get("uw_gpa") is None:
+        return []
+    prof = _myfit_prof(profile)
+    scored = []
+    for c in COLLEGES:
+        if c["slug"] in exclude:
+            continue
+        try:
+            score, parts = compute_my_fit(prof, c)
+        except Exception:
+            continue
+        if parts.get("vetoed"):
+            continue
+        scored.append((score, c["name"]))
+    scored.sort(key=lambda t: -t[0])           # stable: ties keep COLLEGES order, same as My Fit
+    return [n for _, n in scored[:k]]
+
+
+def _wrapped_major_fit(uid, profile):
+    """2-3 suggested majors with one-line reasons, cached per user on a profile hash."""
+    import hashlib, json as _j
+    if not profile:
+        return None
+    src = {k: (profile.get(k) or "") for k in ("major", "ecs", "leadership", "awards", "aps", "ibs")}
+    if len(" ".join(str(v) for v in src.values()).strip()) < 40:
+        return None                                   # too thin to say anything real
+    ph = hashlib.sha1(_j.dumps(src, sort_keys=True).encode()).hexdigest()[:16]
+    with db() as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS wrapped_major_fit (user_id INTEGER PRIMARY KEY, "
+                     "phash TEXT, body TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
+        row = conn.execute("SELECT phash, body FROM wrapped_major_fit WHERE user_id=?", (uid,)).fetchone()
+    if row and row["phash"] == ph:
+        try:
+            return _j.loads(row["body"]) or None
+        except Exception:
+            return None
+    system = ("You suggest college majors for a high school student based ONLY on what is in their profile. "
+              "Return strict JSON: a list of 2 or 3 objects {\"major\": str, \"why\": str}. 'why' is one short "
+              "sentence under 14 words that cites something actually in the profile. Never invent activities, "
+              "awards or facts. Plain words, no hype, no em dashes.")
+    user_msg = "Profile:\n" + "\n".join(f"{k}: {v}" for k, v in src.items() if v)
+    out = None
+    raw = _claude("claude-haiku-4-5-20251001", system, user_msg, max_tokens=300, temperature=0.4, timeout=20)
+    if raw:
+        try:
+            s = raw[raw.find("["): raw.rfind("]") + 1]
+            items = _j.loads(s)
+            out = [{"major": str(i["major"])[:40], "why": str(i["why"])[:120]}
+                   for i in items if isinstance(i, dict) and i.get("major") and i.get("why")][:3]
+            if len(out) < 2:
+                out = None
+        except Exception:
+            out = None
+    if out is not None or raw:                       # cache successes and clean failures alike
+        with db() as conn:
+            conn.execute("INSERT OR REPLACE INTO wrapped_major_fit(user_id, phash, body) VALUES (?,?,?)",
+                         (uid, ph, _j.dumps(out or [])))
+    return out
+
+
 @app.route("/wrapped")
 def wrapped_page():
     from html import escape as _esc
@@ -16864,6 +17025,9 @@ def wrapped_page():
 .wr .btnw.ghost{background:transparent;color:#e9eef5;border:1px solid rgba(255,255,255,.3)}
 .wr .tap{position:absolute;bottom:22px;left:0;right:0;text-align:center;color:#6b7686;font-size:13px}
 .wr .est{font-size:13px;color:#6b7686}
+.wr .lst{list-style:none;padding:0;margin:10px 0}
+.wr .lst li{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px 16px;margin:8px 0}
+.wr .lst b{display:block;font-size:20px;color:#e9eef5}.wr .lst span{display:block;color:#a9b4c2;font-size:15px;margin-top:4px}
 #pwaInstall,.a2hs,#a2hsBanner{display:none!important}
 </style>"""
     if not user:
@@ -16885,6 +17049,47 @@ def wrapped_page():
 <div><a class="btnw" href="/colleges">Check a school</a></div></div>""")
     else:
         sh = d["shape"]
+        prof_row = get_profile(user["id"]) or {}
+        major = (prof_row.get("major") or "").strip()
+        ptype, pline, pflavor = _wrapped_personality(d, major)
+        d["ptype"] = ptype
+        slides.append(f"""<div class="sl s5"><div class="k">Your applicant personality</div>
+<div class="mid" style="color:#ffd166">{E(ptype)}</div>
+<p>{E(pline)}{(' ' + E(pflavor.capitalize()) + '.') if pflavor else ''}</p></div>""")
+        fam = _wr_family(major)
+        if major:
+            fams = _wr_cached("wr_fams", 3600, _wr_major_stats) or {}
+            sub = ""
+            if fam and fams.get(fam):
+                rank = sorted(fams.values(), reverse=True).index(fams[fam]) + 1
+                sub = (f"You're one of {fams[fam]:,} students on Candor going for {fam}"
+                       + (f", the #{rank} most popular field here." if rank <= 5 else "."))
+            slides.append(f"""<div class="sl s1"><div class="k">Your major</div>
+<div class="mid">{E(major[:40])}</div><p>{E(sub) if sub else 'The thing you want to spend four years on.'}</p></div>""")
+        mf = _wrapped_major_fit(user["id"], prof_row)
+        if mf:
+            lis = "".join(f"<li><b>{E(m['major'])}</b><span>{E(m['why'])}</span></li>" for m in mf)
+            slides.append(f"""<div class="sl s4"><div class="k">Majors that fit you</div>
+<h2>Worth a look.</h2><ul class="lst">{lis}</ul>
+<p class="est">Suggestions based on your profile. Not advice.</p></div>""")
+        counts = _wr_cached("wr_counts", 3600, _wr_school_counts) or []
+        if len(counts) >= 50:
+            import bisect
+            pct = int(round(100 * bisect.bisect_left(counts, d["n"]) / len(counts)))
+            if pct >= 10:
+                slides.append(f"""<div class="sl s2"><div class="k">You vs. Candor</div>
+<div class="big">{pct}%</div><h2>You checked more schools than {pct}% of students on Candor.</h2></div>""")
+        mo = _wrapped_moments(user["id"])
+        if mo["first"]:
+            ft, fname = mo["first"]
+            extra = ""
+            if mo["late"]:
+                extra = f"<p>You checked odds between midnight and 4am {mo['late']} time{'s' if mo['late'] != 1 else ''} 👀</p>"
+            elif mo["busiest"]:
+                bd, bc = mo["busiest"]
+                extra = f"<p>Your busiest day was {bd.strftime('%b')} {bd.day}: {bc} checks.</p>"
+            slides.append(f"""<div class="sl s3"><div class="k">Your season, this fall</div>
+<h2>It started on {ft.strftime('%b')} {ft.day}</h2><p>with {E(fname)}.</p>{extra}</div>""")
         slides.append(f"""<div class="sl s1"><div class="k">This season you checked</div>
 <div class="big">{d['n']}</div><h2>schools</h2><p>That's {d['n']} different places you pictured yourself.</p></div>""")
         if sum(sh.values()):
@@ -16908,12 +17113,35 @@ def wrapped_page():
             parts = " · ".join(f"{v} {k}" for k, v in sorted(d["rounds"].items()))
             slides.append(f"""<div class="sl s5"><div class="k">Your round strategy</div>
 <div class="mid">{E(parts)}</div><p>Early or regular, you planned it out.</p></div>""")
+        with db() as _c:
+            _mine = {r[0] for r in _c.execute(
+                "SELECT college_slug FROM saved_chances WHERE user_id=? UNION "
+                "SELECT college_slug FROM calc_runs WHERE user_id=?", (user["id"], user["id"])).fetchall()}
+        picks = _wrapped_fit_picks(prof_row, _mine)
+        if picks:
+            lis = "".join(f"<li><b>{E(p)}</b></li>" for p in picks)
+            slides.append(f"""<div class="sl s4"><div class="k">Schools you'd fit</div>
+<h2>Not on your list yet.</h2><ul class="lst">{lis}</ul>
+<p class="est">From Candor's fit score: academics, major and your preferences.</p>
+<div><a class="btnw ghost" href="/rankings/my-fit">See all my fits</a></div></div>""")
+        try:
+            items = [i for i in _deadline_items(user["id"]) if i["days"] >= 0]
+        except Exception:
+            items = []
+        if items:
+            nd = items[0]
+            same = sum(1 for i in items if i["date"] == nd["date"])
+            slides.append(f"""<div class="sl s5"><div class="k">Your next deadline</div>
+<div class="mid">{nd['date'].strftime('%b')} {nd['date'].day}</div>
+<h2>{same} school{'s' if same != 1 else ''} on your list due then.</h2>
+<p class="est">Typical dates. Confirm on each school's site.</p>
+<div><a class="btnw ghost" href="/deadlines">See my deadlines</a></div></div>""")
         slides.append("""<div class="sl s6"><div class="k">That's a wrap</div>
 <h2>Share your season.</h2><p>Your card shows your own stats only.</p>
 <div><button class="btnw" id="wrShare" type="button">&#8679; Share my Wrapped</button></div>
 <div><a class="btnw ghost" href="/colleges">Keep checking schools</a></div></div>""")
     share = _json.dumps({
-        "n": d["n"], "shape": d["shape"],
+        "n": d["n"], "shape": d["shape"], "ptype": d.get("ptype", ""),
         "top": d["top"]["name"] if d["top"] else "",
         "best": (d["best"]["name"] + " " + d["best"]["odds"]) if d["best"] else "",
         "url": "https://candoradmit.com/wrapped?utm_source=share&utm_medium=wrapped_card&utm_campaign=wrapped2026",
@@ -16934,7 +17162,8 @@ var D=__DATA__,btn=document.getElementById('wrShare');if(!btn)return;
 function fit(x,t,sz,F){do{x.font='800 '+sz+'px '+F;sz-=2;}while(x.measureText(t).width>980&&sz>28);}
 function draw(){var c=document.createElement('canvas');c.width=1080;c.height=1920;var x=c.getContext('2d'),F='-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif';
  var g=x.createRadialGradient(540,500,50,540,900,1300);g.addColorStop(0,'#0f3a3a');g.addColorStop(1,'#050b13');x.fillStyle=g;x.fillRect(0,0,1080,1920);
- x.textAlign='center';x.fillStyle='#5fc9b6';x.font='700 44px '+F;x.fillText('MY 2026 COLLEGE WRAPPED',540,300);
+ x.textAlign='center';x.fillStyle='#5fc9b6';x.font='700 44px '+F;x.fillText('MY 2026 COLLEGE WRAPPED',540,200);
+ if(D.ptype){x.fillStyle='#ffd166';fit(x,D.ptype,92,F);x.fillText(D.ptype,540,330);}
  x.fillStyle='#5fc9b6';x.font='900 300px '+F;x.fillText(String(D.n),540,640);x.fillStyle='#e9eef5';x.font='800 70px '+F;x.fillText('schools checked',540,740);
  var sh=D.shape,cols=[['Reach',sh.reach,'#ff8f8f'],['Target',sh.target,'#5aa2ff'],['Safety',sh.safety,'#5fc9b6']];
  cols.forEach(function(c,i){var cx=220+i*320;x.fillStyle='rgba(255,255,255,.06)';x.fillRect(cx-140,840,280,230);x.fillStyle=c[2];x.font='900 110px '+F;x.fillText(String(c[1]),cx,980);x.fillStyle='#a9b4c2';x.font='600 36px '+F;x.fillText(c[0].toUpperCase(),cx,1040);});
@@ -16951,9 +17180,9 @@ btn.addEventListener('click',function(){draw().toBlob(function(blob){var f=new F
         + "".join(slides) + '<div class="tap">Tap to continue</div>' \
         + '<button class="wrnav wrprev" id="wrPrev" type="button" aria-label="Previous slide">&#8249;</button>' \
         + '<button class="wrnav wrnext" id="wrNext" type="button" aria-label="Next slide">&#8250;</button></div>' \
-        + '<style>.wrnav{position:fixed;top:50%;transform:translateY(-50%);z-index:20;width:48px;height:48px;border-radius:50%;' \
-          'border:1px solid rgba(255,255,255,.25);background:rgba(10,20,30,.55);color:#e9eef5;font-size:30px;line-height:44px;' \
-          'cursor:pointer;backdrop-filter:blur(6px)}.wrprev{left:12px}.wrnext{right:12px}.wrnav:disabled{opacity:.25;cursor:default}</style>' \
+        + '<style>.wrnav{position:fixed;bottom:12px;z-index:20;width:44px;height:44px;border-radius:50%;' \
+          'border:1px solid rgba(255,255,255,.25);background:rgba(10,20,30,.55);color:#e9eef5;font-size:28px;line-height:40px;' \
+          'cursor:pointer;backdrop-filter:blur(6px)}.wrprev{left:16px}.wrnext{right:16px}.wrnav:disabled{opacity:.25;cursor:default}</style>' \
         + js
     return _page(body, title="Your 2026 College Wrapped — Candor")
 
