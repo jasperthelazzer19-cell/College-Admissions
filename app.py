@@ -16864,6 +16864,7 @@ def wrapped_page():
 .wr .btnw.ghost{background:transparent;color:#e9eef5;border:1px solid rgba(255,255,255,.3)}
 .wr .tap{position:absolute;bottom:22px;left:0;right:0;text-align:center;color:#6b7686;font-size:13px}
 .wr .est{font-size:13px;color:#6b7686}
+#pwaInstall,.a2hs,#a2hsBanner{display:none!important}
 </style>"""
     if not user:
         session["next_url"] = "/wrapped"      # land back here after login/signup
