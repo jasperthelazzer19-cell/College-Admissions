@@ -152,7 +152,14 @@ def drive_stock(dry):
 
 def main():
     if MODE == "drive":
-        return drive_stock("--dry" in sys.argv)
+        drive_stock("--dry" in sys.argv)
+        if "--dry" not in sys.argv and os.environ.get("INSTINCT_SHORTS", "1") == "1":
+            try:                       # 2026-12-01: Shorts/Reels videos from freshly posted carousels
+                import make_shorts
+                make_shorts.main()
+            except Exception as e:
+                log("shorts failed", e)
+        return
     dry = "--dry" in sys.argv
     cfg = env() if MODE == "email" else {}
     sent = []
