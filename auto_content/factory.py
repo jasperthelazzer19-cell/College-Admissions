@@ -511,7 +511,8 @@ def make_decide(dry=False, slug=None):
     payload = dict(school_slug=slug, school_name=f"DECIDE: {gA['name']}", accent=accent,
                    title_text=" ".join(lines), title_formula="decide", slide3_type="decide",
                    profile_json=json.dumps(gA["profile"]), odds_text="", grade_text="",
-                   img1=s1, img2=s2, img3=s3, img4=s4, meta={"head_to_head": True, "pilot": "decide"})
+                   img1=s1, img2=s2, img3=s3, img4=s4, meta={"head_to_head": True, "pilot": "decide"},
+                   priority=int(os.environ.get("PILOT_PRIORITY", "60")))   # pilot posts go out first
     return _finish(payload, dry, f"DECIDE {short}")
 
 
@@ -533,7 +534,8 @@ def make_rate(dry=False, slug=None, uid=181):
     payload = dict(school_slug=slug, school_name=g["name"], accent=accent,
                    title_text=" ".join(lines), title_formula="rate", slide3_type="rate",
                    profile_json=json.dumps(g["profile"]), odds_text="", grade_text="",
-                   img1=s1, img2=s2, img3=s3, meta={"pilot": "rate"})
+                   img1=s1, img2=s2, img3=s3, meta={"pilot": "rate"},
+                   priority=int(os.environ.get("PILOT_PRIORITY", "60")))
     return _finish(payload, dry, f"RATE {short}")
 
 
