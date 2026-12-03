@@ -1813,7 +1813,8 @@ def render_admissions_breakdown(school, detail, dark=False, scale=1.0, personali
             rate_str = f"{round(adj*100,1)}%"
             if personalized and pub_rate is not None:
                 pub = round(pub_rate*100,1)
-                rate_str = f'{round(adj*100,1)}% <span style="color:{label_color};font-weight:400;font-size:.82em">(school: {pub}%)</span>'
+                _hook = " incl. recruited athletes &amp; legacies" if r in ("ED", "ED1", "ED2", "REA") else ""
+                rate_str = f'{round(adj*100,1)}% <span style="color:{label_color};font-weight:400;font-size:.82em">(school: {pub}%{_hook})</span>'
         else:
             rate_str = "—"
         rows += f'<div style="display:flex;justify-content:space-between;padding:5px 0;border-top:1px solid {border};font-size:.9em;gap:8px;flex-wrap:wrap"><span>{ROUND_LABELS.get(r, r)}</span><span style="font-weight:600;white-space:nowrap">{rate_str}</span></div>'
@@ -13277,7 +13278,8 @@ def chances_export(slug):
             if u is None:
                 continue
             s = rates.get(code)
-            sch = f' <span class="sch">(school: {s*100:.1f}%)</span>' if s else ""
+            _hook = " incl. recruited athletes &amp; legacies" if code in ("ED", "ED1", "ED2", "REA") else ""
+            sch = f' <span class="sch">(school: {s*100:.1f}%{_hook})</span>' if s else ""
             round_rows += (f'<div class="rrow"><span>{ROUND_LABELS.get(code, code)}</span>'
                            f'<span class="rval">{u*100:.1f}%{sch}</span></div>')
     accept = round(merged["accept"] * 100, 1)
