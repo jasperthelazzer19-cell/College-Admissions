@@ -1813,7 +1813,7 @@ def render_admissions_breakdown(school, detail, dark=False, scale=1.0, personali
             rate_str = f"{round(adj*100,1)}%"
             if personalized and pub_rate is not None:
                 pub = round(pub_rate*100,1)
-                _hook = " incl. recruited athletes &amp; legacies" if r in ("ED", "ED1", "ED2", "REA") else ""
+                _hook = _early_round_hook_label((school or {}).get("slug"), r)   # (E) 2026-12-03
                 rate_str = f'{round(adj*100,1)}% <span style="color:{label_color};font-weight:400;font-size:.82em">(school: {pub}%{_hook})</span>'
         else:
             rate_str = "—"
@@ -3360,8 +3360,82 @@ def _is_test_focused_school(school):
     slug = school.get("slug")
     if slug in ("mit","caltech","gatech","harvey-mudd","cmu","rpi","wpi","stevens"):
         return True
-    # Reinstated / required a standardized test (2025-26 cycle).
-    return slug in ("harvard","yale","dartmouth","brown","upenn","stanford")
+    # Reinstated / required a standardized test. 2026-12-03: now the verified
+    # 2026-27 list (TEST_REQUIRED_SCHOOLS), which adds cornell/jhu/georgetown/ut-austin.
+    return slug in TEST_REQUIRED_SCHOOLS
+
+
+# 2026-12-03 recalibration (Jasper-approved A–F, docs/recalibration-2026-12-03.md).
+# SAT/ACT REQUIRED for the 2026-27 cycle, each confirmed on the school's own
+# admissions page (URLs in the doc). Princeton/Columbia are still test-optional;
+# Purdue only "expects" scores. Update as policies change.
+TEST_REQUIRED_SCHOOLS = frozenset({"mit", "caltech", "harvard", "yale", "upenn", "brown",
+                                   "dartmouth", "cornell", "stanford", "jhu", "georgetown",
+                                   "gatech", "ut-austin"})
+# Required high-school courses (display flag only; never moves odds).
+REQUIRED_COURSES = {"caltech": [("calculus", "calculus"), ("physics", "physics"),
+                                ("chemistry", "chemistry")]}
+
+
+def _recal_academic_gate(profile, school):
+    """(A) 2026-12-03. Shrinks the exceptional-EC lift for UNTESTED applicants who
+    sit below the school's GPA range (and further at test-required schools). The
+    old c_exc term adds an absolute +0.18 at sub-7% schools that ignored
+    academics, so a 3.67/no-test profile read 6-9% at Caltech (3.8%). Tested
+    profiles and panel-verified is_exceptional ones are untouched, so the
+    spike calibration (USAMO/ISEF fixture) does not move."""
+    if profile.get("sat") or profile.get("act") or profile.get("is_exceptional"):
+        return 1.0
+    g = 1.0
+    gpa = effective_gpa(profile, school)
+    lo = school.get("gpa_lo")
+    if gpa is not None and lo and gpa < lo and (school.get("gpa_hi") or 0) <= 4.0:
+        g = max(0.30, 1.0 - (lo - gpa) / 0.25)
+    if school.get("slug") in TEST_REQUIRED_SCHOOLS:
+        g *= 0.40
+    return g
+
+
+def _early_round_hook_label(slug, round_code):
+    """(E) 2026-12-03: the early-round school rate includes recruited athletes, and
+    legacies only where the school's CDS C7 actually considers legacy (Caltech,
+    MIT, JHU, Northeastern, Georgia Tech, UT Austin, Purdue... mark it
+    'not considered', so 'legacies' was wrong there)."""
+    if round_code not in ("ED", "ED1", "ED2", "REA"):
+        return ""
+    leg = (C7_FACTORS.get(slug) or {}).get("legacy")
+    if leg == "not_considered":
+        return " incl. recruited athletes"
+    return " incl. recruited athletes &amp; legacies"
+
+
+def _requirement_notice_html(profile, school):
+    """(B)+(D) 2026-12-03 plan-page notice: test-required school with no score on
+    the profile, and/or a required course missing from the listed courses."""
+    msgs = []
+    if (school or {}).get("slug") in TEST_REQUIRED_SCHOOLS and not (profile.get("sat") or profile.get("act")):
+        msgs.append(f"<b>Test required:</b> {_esc(school['name'])} requires the SAT or ACT for 2026-27. "
+                    "Your application is incomplete without a score, so these odds are capped at the school's rate.")
+    miss = missing_required_courses(profile, school)
+    if miss:
+        msgs.append(f"<b>Missing a required course:</b> {_esc(school['name'])} expects {', '.join(miss)} "
+                    "in high school. Add it to your courses if you've taken it.")
+    if not msgs:
+        return ""
+    return ('<div style="margin:8px 0 4px;padding:9px 12px;border-radius:8px;background:rgba(255,170,60,.12);'
+            'border:1px solid rgba(255,170,60,.45);color:#ffd59a;font-size:.86em;line-height:1.45">'
+            + "<br>".join(msgs) + "</div>")
+
+
+def missing_required_courses(profile, school):
+    """(D) Display-only: required courses a profile doesn't list (Caltech: calculus,
+    physics, chemistry). Returns [] when nothing is required or the profile
+    lists no courses at all (can't tell, so don't nag)."""
+    req = REQUIRED_COURSES.get((school or {}).get("slug"))
+    blob = " ".join(str(profile.get(k) or "") for k in ("aps", "courses", "coursework")).lower()
+    if not req or not blob.strip():
+        return []
+    return [label for label, kw in req if kw not in blob]
 
 
 # Schools that formally drop 9th grade in their GPA calculation.
@@ -3564,6 +3638,14 @@ def compute_fit(profile, school):
             components["test"] = -6
         else:
             components["test"] = 0
+            # (C) 2026-12-03: an untested applicant whose GPA is below the school's
+            # midpoint was read as "average" on tests; a small C7-scaled -3.
+            _eg = effective_gpa(profile, school)
+            if (not has_test and _eg is not None
+                    and _eg < (school["gpa_lo"] + school["gpa_hi"]) / 2):
+                _d = -3.0 * c7_factor_scale(school, "test_scores", "acad")
+                score += _d
+                components["test"] = round(_d, 1)
     # EC/leadership contribution now comes from a single 1-1000 model-graded
     # rating (ec_rating_for_fit) instead of keyword counting, so its impact on
     # the score varies continuously with real strength. The rating already
@@ -4643,7 +4725,7 @@ def estimate_odds(school, fit, profile):
     # standard capped odds exactly (so normal-EC profiles, incl. the calibration
     # reference, are unchanged), exc=1 gives the full exceptional lift, and in
     # between the cap blends smoothly — so EC strength varies the ceiling.
-    exc = ec_exceptional_strength(profile)
+    exc = ec_exceptional_strength(profile) * _recal_academic_gate(profile, school)   # (A) 2026-12-03
     _cal = _SCHOOL_CALIBRATION.get(school.get("slug"))
     # Per-school calibration dial, computed as a FLOOR (it only ever lifts). It
     # used to early-return for exc<0.5 with its own 0.42 ceiling, which (a) let
@@ -4718,6 +4800,21 @@ def estimate_odds(school, fit, profile):
     # legacy odds-ratio — overall boost (ED-only schools skip; applied in round-split).
     if not _legacy_ed_only(school):
         low, high = _apply_odds_ratio_pct(low, high, _legacy_odds_ratio(school, profile))
+    # (B)+(F) 2026-12-03 caps for untested applicants. B: a test-REQUIRED school
+    # can't read above its own accept rate (the app is incomplete without a
+    # score; the page shows a notice). F: GPA below the school's low end ->
+    # center <= 1.5x accept. Band width is kept, re-centred on the cap.
+    if not (profile.get("sat") or profile.get("act")):
+        _a = school.get("accept") or 0
+        _cap = _a if school.get("slug") in TEST_REQUIRED_SCHOOLS else None
+        _eg = effective_gpa(profile, school)
+        if (_eg is not None and school.get("gpa_lo") and _eg < school["gpa_lo"]
+                and (school.get("gpa_hi") or 0) <= 4.0):
+            _cap = min(_cap if _cap is not None else 9, _a * 1.5)
+        if _cap is not None and (low + high) / 200 > _cap:
+            _w = (high - low) / 100
+            low = max(1, int(round((_cap - _w / 2) * 100)))
+            high = max(low + 2, int(round((_cap + _w / 2) * 100)))
     return low, high
 
 
@@ -7769,6 +7866,7 @@ def college_detail_html(slug):
   </div>
   <div style="display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 6px">{stat_strip}</div>
   <div class="muted" style="font-size:.72em">CDS-based estimates from recent admissions cycles. Verify on the school's official site.</div>
+  {('<div style="margin-top:10px;padding:8px 12px;border-radius:8px;background:rgba(255,170,60,.12);border:1px solid rgba(255,170,60,.45);font-size:.86em"><b>Test required:</b> ' + _esc(c['name']) + ' requires the SAT or ACT for 2026-27. Applications without a score are incomplete.' + (' Also expects calculus, physics and chemistry in high school.' if c['slug'] in REQUIRED_COURSES else '') + '</div>') if c['slug'] in TEST_REQUIRED_SCHOOLS else ''}
   <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:stretch;margin-top:14px">
     <div style="flex:1.4 1 340px;min-width:300px;display:flex;flex-direction:column;justify-content:flex-end">
       <div style="margin:0 0 10px;font-size:1.04em;color:var(--text-2)">{hook_line}</div>
@@ -10481,6 +10579,7 @@ def school_plan_html(slug):
     <div><span class="pill {tier_class}">{r['tier']}</span> <span class="pill {conf_class}" style="margin-left:4px" title="{conf_tooltip}">{r['confidence']} confidence</span></div>
   </div>
   <div style="font-size:1.8em;font-weight:800;letter-spacing:-.5px;margin:10px 0 4px;color:#9bf">{r['odds_low']}–{r['odds_high']}%</div>
+  {_requirement_notice_html(profile, school)}
   {(lambda _det: render_round_breakdown_dark(school, _det, personalized_rates=personalize_round_odds(user['id'], school, _det, profile, r['odds_low'], r['odds_high'], sub_school=sub_match), scale=(((r.get('odds_low',0)+r.get('odds_high',0))/2.0) / (round(school['accept']*100,1) or 1.0)), sub_school=sub_match))(admissions_detail(school))}
   <ul style="padding-left:18px;margin:14px 0 0;color:#e8e8e8">
     <li><b>Strength —</b> {r['strength']}</li>
@@ -13282,7 +13381,7 @@ def chances_export(slug):
             if u is None:
                 continue
             s = rates.get(code)
-            _hook = " incl. recruited athletes &amp; legacies" if code in ("ED", "ED1", "ED2", "REA") else ""
+            _hook = _early_round_hook_label(slug, code)   # (E) 2026-12-03
             sch = f' <span class="sch">(school: {s*100:.1f}%{_hook})</span>' if s else ""
             round_rows += (f'<div class="rrow"><span>{ROUND_LABELS.get(code, code)}</span>'
                            f'<span class="rval">{u*100:.1f}%{sch}</span></div>')
