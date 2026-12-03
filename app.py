@@ -21739,8 +21739,9 @@ def stripe_webhook():
 def admin_grant_paid():
     """Manual fallback: grant paid status by email. Use if webhook isn't set up.
     &comp=1 marks it a free gift: Premium works, but it is left out of paid counts and MRR.
-    ?email= may be a full address or a unique fragment (e.g. ?email=calizoya)."""
-    if not _is_creator():
+    ?email= may be a full address or a unique fragment (e.g. ?email=calizoya).
+    Auth: the creator session, or ?rkey=CRON_KEY."""
+    if not (_is_creator() or _has_render_key()):
         return ("<h1>401 Unauthorized</h1>", 401)
     q = (request.args.get("email") or "").strip().lower()
     comp = request.args.get("comp") == "1"
