@@ -5819,6 +5819,10 @@ def init_db():
         # seconds of each other count as one), then a $3/mo paywall. Everyone who
         # already existed when the meter shipped is grandfathered to unlimited —
         # a one-shot UPDATE that runs only on the boot that first adds the column.
+        try:   # comp=1: Premium given away by hand; never counted as a paying user (2026-12-03)
+            conn.execute("ALTER TABLE users ADD COLUMN comp INTEGER DEFAULT 0")
+        except sqlite3.OperationalError:
+            pass
         _meter_is_new_col = False
         try:
             conn.execute("ALTER TABLE users ADD COLUMN unlimited INTEGER DEFAULT 0")
@@ -17258,9 +17262,9 @@ def _dashboard_data(conn):
         d["kpi"][label] = {
             "visitors": one(f"SELECT COUNT(DISTINCT visitor_id) FROM human_visits WHERE ts >= datetime('now','{since}')"),
             "signups": one(f"SELECT COUNT(*) FROM users WHERE id IN {real_users} AND created_at >= datetime('now','{since}')"),
-            "paid": one(f"SELECT COUNT(*) FROM users WHERE id IN {real_users} AND is_paid=1 AND created_at >= datetime('now','{since}')"),
+            "paid": one(f"SELECT COUNT(*) FROM users WHERE id IN {real_users} AND is_paid=1 AND IFNULL(comp,0)=0 AND created_at >= datetime('now','{since}')"),
         }
-    d["paid_total"] = one("SELECT COUNT(*) FROM users WHERE is_paid=1")
+    d["paid_total"] = one(f"SELECT COUNT(*) FROM users WHERE id IN {real_users} AND is_paid=1 AND IFNULL(comp,0)=0")
     d["mrr"] = d["paid_total"] * 3
 
     # 30-day daily series (UTC days)
@@ -21634,19 +21638,33 @@ def stripe_webhook():
 
 @app.route("/admin/grant-paid")
 def admin_grant_paid():
-    """Manual fallback: grant paid status by email. Use if webhook isn't set up."""
+    """Manual fallback: grant paid status by email. Use if webhook isn't set up.
+    &comp=1 marks it a free gift: Premium works, but it is left out of paid counts and MRR.
+    ?email= may be a full address or a unique fragment (e.g. ?email=calizoya)."""
     if not _is_creator():
         return ("<h1>401 Unauthorized</h1>", 401)
-    email = (request.args.get("email") or "").strip().lower()
-    if not email:
+    q = (request.args.get("email") or "").strip().lower()
+    comp = request.args.get("comp") == "1"
+    if not q:
         return ("<h1>Missing ?email=</h1>", 400)
     with db() as conn:
-        row = conn.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
-        if not row:
-            return (f"<h1>No user with email {email}</h1>", 404)
-        conn.execute("UPDATE users SET is_paid=1 WHERE id=?", (row["id"],))
+        rows = conn.execute("SELECT id, email FROM users WHERE LOWER(email)=?", (q,)).fetchall()
+        if not rows and "@" not in q:
+            rows = conn.execute("SELECT id, email FROM users WHERE LOWER(email) LIKE ?",
+                                (f"%{q}%",)).fetchall()
+        if not rows:
+            return (f"<h1>No user matching {_esc(q)}</h1>", 404)
+        if len(rows) > 1:
+            lst = "".join(f"<li>{_esc(r['email'] or '')}</li>" for r in rows[:20])
+            return (f"<h1>{len(rows)} users match — use the full email</h1><ul>{lst}</ul>", 409)
+        row = rows[0]
+        if comp:
+            conn.execute("UPDATE users SET is_paid=1, comp=1 WHERE id=?", (row["id"],))
+        else:
+            conn.execute("UPDATE users SET is_paid=1 WHERE id=?", (row["id"],))
         conn.commit()
-    return _page(f'<h1>Granted Premium</h1><p class="muted">{email} is now on Candor Premium.</p>',
+    note = " (comped: not counted as a paying user)" if comp else ""
+    return _page(f'<h1>Granted Premium</h1><p class="muted">{_esc(row["email"] or "")} is now on Candor Premium{note}.</p>',
                  title="Granted — Candor")
 
 
@@ -22093,7 +22111,7 @@ def admin_stats():
             "SELECT COUNT(DISTINCT user_id||'-'||college_slug) c FROM saved_chances"
         ).fetchone()["c"]
         paid_users = conn.execute(
-            "SELECT COUNT(*) c FROM users WHERE is_paid=1"
+            "SELECT COUNT(*) c FROM users WHERE is_paid=1 AND IFNULL(comp,0)=0"
         ).fetchone()["c"]
         # Conversion funnel: how many unique browsers reached the upgrade page,
         # and what fraction of them ended up paying. Pulled from page_visits
