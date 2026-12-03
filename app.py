@@ -7422,10 +7422,13 @@ def colleges_html():
     # Same override chain as the school page (CDS > fresh accept > Scorecard),
     # so a card never shows a different accept/SAT than the page it links to.
     rows = [merged_school(c) for c in COLLEGES]
-    if q: rows = [c for c in rows if q in c["name"].lower() or q in c["state"].lower()]
+    if q:   # abbreviation-aware ("bc", "uiuc", "nova"), best match first (2026-12-02)
+        from candor.school_search import search as _school_search
+        rows = _school_search(q, rows)
     if state: rows = [c for c in rows if c["state"] == state]
     if typ: rows = [c for c in rows if c["type"] == typ]
-    rows = sorted(rows, key=lambda c: c["accept"])
+    if not q:   # a search keeps best-match order; browsing sorts by selectivity
+        rows = sorted(rows, key=lambda c: c["accept"])
     cards = ""
     for c in rows:
         type_pill = f'<span class="pill pill-{c["type"]}">{c["type"]}</span>'
@@ -16724,6 +16727,8 @@ def deferred_landing():
     slug_map = {c["name"]: c["slug"] for c in COLLEGES}
     import json as _json
     slug_js = _json.dumps(slug_map).replace("</", "<\\/")
+    from candor.school_search import alias_map as _alias_map
+    alias_js = _json.dumps(_alias_map(COLLEGES)).replace("</", "<\\/")
     utm = "utm_source=deferred_page&utm_medium=landing"
     body = f"""
 <div class="card" style="max-width:640px;margin:3vh auto 0">
@@ -16750,9 +16755,10 @@ def deferred_landing():
   <p class="muted" style="font-size:.8em;margin:26px 0 0;line-height:1.5">Candor's odds are estimates built from each school's published Common Data Set numbers. They're a reality check, not a promise.</p>
 </div>
 <script>
-var DQ={slug_js};
+var DQ={slug_js};var AL={alias_js};
 function go(){{var v=document.getElementById('dq-in').value.trim();var s=DQ[v];
   var lv=v.toLowerCase();
+  if(!s){{s=AL[lv.replace(/&/g,' and ').replace(/[.'()]/g,'').replace(/[^a-z0-9 ]+/g,' ').replace(/\\s+/g,' ').trim()];}}
   if(!s){{var k=Object.keys(DQ).find(function(n){{return n.toLowerCase()===lv;}})
     ||Object.keys(DQ).find(function(n){{var ln=n.toLowerCase();return lv.length>2&&(ln.indexOf(lv)===0||lv.indexOf(ln)===0);}});s=k&&DQ[k];}}
   if(!s){{window.location='/colleges?q='+encodeURIComponent(v);return false;}}
@@ -17677,6 +17683,10 @@ def compare_page():
         key = (piece or "").strip().lower()
         if not key: continue
         slug = nm.get(key)
+        if not slug:   # "bc", "uiuc", "nova"... (2026-12-02)
+            from candor.school_search import resolve as _school_resolve
+            hit = _school_resolve(key, COLLEGES)
+            slug = hit["slug"] if hit else None
         if slug and slug not in slugs:
             slugs.append(slug)
         elif not slug:
