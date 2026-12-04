@@ -849,6 +849,12 @@ def _pick_school(respect_cap=True, avoid_recent=True):
                 if (not respect_cap or counts.get(s, 0) < SCHOOL_DAILY_CAP)
                 and (s not in recent if use_recent else True)]
     pool = _pool(True) or _pool(False)   # relax the no-repeat if it empties the pool
+    # Opt-in (2026-12-03): FORCE_SCHOOLS="ucla,florida,rice" restricts picks to those
+    # slugs (still weighted, still no-repeat when possible). Unset = default behavior.
+    _force = [s.strip() for s in os.environ.get("FORCE_SCHOOLS", "").split(",") if s.strip()]
+    if _force:
+        forced = [s for s in pool if s in _force] or [s for s in SCHOOLS if s in _force]
+        pool = forced or pool
     if not pool:
         return None
     dem = _demand()
