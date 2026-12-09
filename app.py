@@ -7509,11 +7509,38 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
   }catch(e){}
 })();
 </script>"""
+    # 2026-12-08 (Jasper): odds pages are computed server-side before the page renders,
+    # so clicking "chances" looked frozen. Show a spinner overlay while the next page loads.
+    _CALC_LOADER = """<div id="cdr-calc" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(6,12,20,.78);backdrop-filter:blur(3px);align-items:center;justify-content:center">
+<div style="background:#0f1b2e;border:1px solid #24344f;border-radius:16px;padding:26px 30px;max-width:340px;margin:16px;text-align:center;color:#e8eef7;box-shadow:0 20px 50px rgba(0,0,0,.5)">
+<div style="width:38px;height:38px;border-radius:50%;border:3px solid rgba(95,201,182,.18);border-top-color:#5fc9b6;margin:0 auto 14px;animation:cdrcalcspin .8s linear infinite"></div>
+<div style="font-weight:700;font-size:1.05em;margin-bottom:6px">Calculating your odds&hellip;</div>
+<div style="color:#9fb0c6;font-size:.9em;line-height:1.45">This can take up to 30 seconds. Thanks for waiting!</div>
+</div></div>
+<style>@keyframes cdrcalcspin{to{transform:rotate(360deg)}}</style>
+<script>(function(){
+  var ov=document.getElementById('cdr-calc'); if(!ov) return;
+  function show(){ ov.style.display='flex'; }
+  function hide(){ ov.style.display='none'; }
+  window.addEventListener('pageshow', hide);
+  document.addEventListener('click', function(e){
+    if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey) return;
+    var a=e.target.closest&&e.target.closest('a[href]'); if(!a||a.target==='_blank'||a.hasAttribute('download')) return;
+    var u; try{ u=new URL(a.href, location.href); }catch(_){ return; }
+    if(u.origin!==location.origin) return;
+    if(/^\\/chances\\/[^\\/]+\\/?$/.test(u.pathname)) show();
+  }, true);
+  document.addEventListener('submit', function(e){
+    var f=e.target, b=e.submitter||(f&&f.querySelector('button[type=submit],button:not([type])'));
+    var txt=((b&&b.textContent)||'')+' '+((f&&f.getAttribute('action'))||'');
+    if(/recompute|recalculate|compute all|chances/i.test(txt)) setTimeout(function(){ if(!e.defaultPrevented) show(); },0);
+  }, true);
+})();</script>"""
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google-site-verification" content="CAOEiEPPk2BbSD6HMXgq9YfdyLDY7XXHQCfYfNq1zvY">
 {favicon}{pwa_head}
 {social_meta}
 {csrf_meta}{_posthog_head()}<title>{title}</title><style>{BASE_CSS}</style></head>
-<body>{_nav(safe=safe_nav)}<div class="wrap">{_flash()}{body_html}</div>{footer}{pwa_script}<script>try{{navigator.sendBeacon("/api/beacon",location.pathname)}}catch(e){{}}</script></body></html>"""
+<body>{_nav(safe=safe_nav)}<div class="wrap">{_flash()}{body_html}</div>{footer}{pwa_script}{_CALC_LOADER}<script>try{{navigator.sendBeacon("/api/beacon",location.pathname)}}catch(e){{}}</script></body></html>"""
 
 
 # ─── PAGE BUILDERS ────────────────────────────────────────
