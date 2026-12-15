@@ -3242,6 +3242,12 @@ def score_aps(profile):
         else:
             # unknown AP → small default weight (don't penalize unknown names)
             matched.append((part, 1.5))
+    # 2026-12-13: "10 APs incl. Calc BC, Bio, Lit, Gov" names 4 courses but
+    # claims 10. Slides showed 10 (via _ap_count) while rigor was scored on 4.
+    # Count the unnamed ones at the unknown-AP default weight.
+    stated = _ap_count(profile.get("aps"))
+    for _ in range(max(0, stated - len(matched))):
+        matched.append(("(unnamed AP)", 1.5))
     total = sum(w for _, w in matched)
     # 0-100 scale: ~25 points = solid load, ~40+ = elite load
     rigor = min(100, total * 4)
@@ -13477,7 +13483,7 @@ def grade_export():
     sat = _g("sat"); act = _g("act"); uw = _g("uw_gpa")
     ap_list = [a.strip() for a in (profile.get("aps") or "").split(",") if a.strip()]
     test_str = f"{sat} SAT" if sat else (f"{act} ACT" if act else "Test-blind")
-    meta_bits = [b for b in [f"{uw} GPA" if uw else "", test_str, f"{len(ap_list)} APs" if ap_list else "",
+    meta_bits = [b for b in [f"{uw} GPA" if uw else "", test_str, f"{_ap_count(profile.get('aps'))} APs" if ap_list else "",
                              esc(profile.get("major") or "")] if b]
     dim_list = _grade_dim_list(g)
     dim_rows = ""
@@ -14684,9 +14690,9 @@ def _compact_stats(p, slug):
             out.append(f'{p["sat"]} SAT')
         elif p.get("act"):
             out.append(f'{p["act"]} ACT')
-    aps = [a for a in (p.get("aps") or "").split(",") if a.strip()]
-    if aps:
-        out.append(f'{len(aps)} APs')
+    _n_ap = _ap_count(p.get("aps"))
+    if _n_ap:
+        out.append(f'{_n_ap} APs')
     if (p.get("major") or "").strip():
         out.append(f'{p["major"].strip()} major')
     st = (p.get("state") or "").strip()
@@ -16621,7 +16627,7 @@ def _profile_card_body(p, title, accent, footer_html):
     elif p.get("act"):
         acad.append(numln(p["act"], "ACT"))
     apl = [a.strip() for a in (p.get("aps") or "").split(",") if a.strip()]
-    if apl: acad.append(numln(len(apl), "APs"))
+    if apl: acad.append(numln(_ap_count(p.get("aps")), "APs"))
     for aw in [x.strip() for x in (p.get("awards") or "").split("\n") if x.strip()]:
         acad.append(plainln(aw))
     ecs = [x.strip() for x in (p.get("ecs") or "").split("\n") if x.strip()]

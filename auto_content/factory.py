@@ -849,6 +849,10 @@ def _pick_school(respect_cap=True, avoid_recent=True):
                 if (not respect_cap or counts.get(s, 0) < SCHOOL_DAILY_CAP)
                 and (s not in recent if use_recent else True)]
     pool = _pool(True) or _pool(False)   # relax the no-repeat if it empties the pool
+    # EXCLUDE_SCHOOLS="duke" (2026-12-07, Jasper/Instinct: no Duke carousels) drops slugs entirely.
+    _excl = {x.strip() for x in os.environ.get("EXCLUDE_SCHOOLS", "").split(",") if x.strip()}
+    if _excl:
+        pool = [s for s in pool if s not in _excl]
     # Opt-in (2026-12-03): FORCE_SCHOOLS="ucla,florida,rice" restricts picks to those
     # slugs (still weighted, still no-repeat when possible). Unset = default behavior.
     _force = [s.strip() for s in os.environ.get("FORCE_SCHOOLS", "").split(",") if s.strip()]

@@ -24,7 +24,7 @@ KEY = os.environ.get("CRON_KEY", "candor2026secret")
 MODE = os.environ.get("INSTINCT_MODE", "drive")   # drive | imessage | email
 # drive mode: keep this many unposted posts waiting per account (4 = one day ahead),
 # so posting keeps going even when the Mac is asleep.
-AHEAD = int(os.environ.get("INSTINCT_AHEAD", "4"))
+AHEAD = int(os.environ.get("INSTINCT_AHEAD", "8"))  # 2026-12-09 raised to 8 (Jasper "Ye" in thread; held posts were clogging the 4 cap)
 LOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "instinct_handoff.log")
 
 
@@ -142,6 +142,8 @@ def drive_stock(dry):
                 c = claim(acct, dry)
             except Exception as e:
                 log("claim failed", acct, e); break
+            if any(x and x in (c.get('school') or '').lower() for x in os.environ.get("EXCLUDE_SCHOOLS", "").lower().split(",")):
+                log("pulled (excluded school)", c['id'], c.get('school')); continue
             name = re.sub(r'[/:\\]', '-', f"{c['id']} {h} {c['school']}")
             if dry:
                 log("DRY would stock", name); break
@@ -208,11 +210,18 @@ if __name__ == "__main__":
 
 
 _MARK_READ = '''on run argv
- tell application "System Events" to set prev to name of first application process whose frontmost is true
+ -- remember the frontmost app by its process id, NOT its name: "tell application <name>"
+ -- pops a "Choose Application" dialog when the name isn't a real app (e.g. Chrome's
+ -- app-mode window reports itself as "app_mode_loader"). Fixed 2026-12-07.
+ tell application "System Events" to set prevPID to unix id of first application process whose frontmost is true
  open location ("imessage://" & (item 1 of argv))
  delay 1.2
- tell application "System Events" to set visible of process "Messages" to false
- if prev is not "Messages" then tell application prev to activate
+ tell application "System Events"
+  set visible of process "Messages" to false
+  try
+   set frontmost of (first application process whose unix id is prevPID) to true
+  end try
+ end tell
 end run'''
 
 
