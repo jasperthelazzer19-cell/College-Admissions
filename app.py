@@ -12268,7 +12268,7 @@ def college_gpa_chances(slug, gpa):
       <p class="muted" style="margin:.3em 0;font-size:.9em">{verdict}</p>
     </div>
   </div>
-  <p style="margin:16px 0 6px">A GPA is the single biggest academic factor, but it's necessary, not sufficient — especially at a {accept}%-acceptance school like {name}. Your test scores, course rigor, extracurriculars, essays, and any standout achievements all move the number. The estimate above assumes typical scores and rigor; your real odds depend on your full profile.</p>
+  <p style="margin:16px 0 6px">A GPA is the single biggest academic factor, but it's necessary, not sufficient — especially at a {accept}%-acceptance school like {name}. {"Your course rigor" if _tb else "Your test scores, course rigor"}, extracurriculars, essays, and any standout achievements all move the number. The estimate above assumes {"typical rigor (" + name + " is test-blind, so scores don't count)" if _tb else "typical scores and rigor"}; your real odds depend on your full profile.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
     <a class="btn btn-primary" href="/college/{slug}/plan">★ Calculate my real chances</a>
     <a class="btn btn-light" href="/college/{slug}">{name} overview</a>
