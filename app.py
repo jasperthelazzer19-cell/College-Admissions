@@ -12197,8 +12197,9 @@ def college_gpa_chances(slug, gpa):
         base = "https://candoradmit.com"
     # Odds estimate: this GPA + the school's median SAT, everything else typical.
     sat_mid = None
+    _tb = is_test_blind(c)   # 12/15: test-blind pages (UCLA etc.) framed the estimate around an SAT the school ignores
     try:
-        if c.get("sat_25") and c.get("sat_75"):
+        if c.get("sat_25") and c.get("sat_75") and not _tb:
             sat_mid = round((c["sat_25"] + c["sat_75"]) / 2)
     except Exception:
         pass
@@ -12232,8 +12233,11 @@ def college_gpa_chances(slug, gpa):
         stand = f"in line with {name}'s typical admitted students"
         verdict = "It's a reasonable starting point — your full profile decides the rest."
     accept = round((c.get("accept") or 0) * 100, 1)
-    sat_line = (f"SAT mid-50%: <b>{c['sat_25']}–{c['sat_75']}</b>. "
+    sat_line = ("Test-blind: SAT/ACT scores aren't considered. " if _tb else
+                f"SAT mid-50%: <b>{c['sat_25']}–{c['sat_75']}</b>. "
                 if c.get("sat_25") and c.get("sat_75") else "")
+    if _tb:
+        verdict = verdict.replace("strong test scores, a demanding course load,", "a demanding course load")
     # sibling GPA pages (internal links) + the main school page + the calculator
     sib = "".join(
         f'<a class="btn btn-light" href="/college/{slug}/gpa/{s:.1f}" '
