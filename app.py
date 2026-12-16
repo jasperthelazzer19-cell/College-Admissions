@@ -6293,7 +6293,7 @@ def _has_render_key():
 RENDER_DEMO_UIDS = frozenset({38, 181, 9101, 9102, 9103, 9104, 9105})
 
 
-_EC_STOP = {"the", "a", "an", "of", "and", "for", "at", "in", "on", "to", "with", "club", "school", "member"}
+_EC_STOP = {"the", "a", "an", "of", "and", "for", "at", "in", "on", "to", "with", "club", "clubs", "school", "member", "members"}
 
 
 def _ec_toks(s):
@@ -6321,12 +6321,15 @@ def _merge_ecs(ecs, lead, seen_text=""):
             out.append(e); toks.append(_ec_toks(e))
     for l in lead:
         # split on commas/semicolons OUTSIDE parentheses; drop 1-word fragments ("grades 11-12")
-        if len(_ec_toks(l)) < 2:
+        if len(_ec_toks(l)) < 2 or re.match(r"(?i)\s*(no|none)\b", l):   # "no formal officer roles"
             continue
         parts = [x.strip() for x in re.split(r"[;,](?![^(]*\))", l) if x.strip()]
         if any(len(_ec_toks(x)) < 2 for x in parts):   # "President, Math Club" is one item, not a list
             parts = [l]
-        keep = [x for x in parts if not covered(x, 0.6)]
+        def recap(x):   # long summary line whose words are spread across lines already shown
+            t, allt = _ec_toks(x), set().union(*toks) if toks else set()
+            return len(t) >= 4 and len(t & allt) >= 0.6 * len(t)
+        keep = [x for x in parts if not covered(x, 0.6) and not recap(x)]
         if not keep:
             continue
         line = l if len(keep) == len(parts) else ", ".join(keep)
