@@ -6293,6 +6293,39 @@ def _has_render_key():
 RENDER_DEMO_UIDS = frozenset({38, 181, 9101, 9102, 9103, 9104, 9105})
 
 
+_EC_STOP = {"the", "a", "an", "of", "and", "for", "at", "in", "on", "to", "with", "club", "school", "member"}
+
+
+def _ec_toks(s):
+    return {w for w in re.findall(r"[a-z0-9]+", (s or "").lower()) if w not in _EC_STOP and len(w) > 1}
+
+
+def _merge_ecs(ecs, lead):
+    """Profile-slide activities: ECs + leadership, minus repeats.
+
+    2026-12-15: the old exact-match dedupe let near-duplicates through, so slides
+    listed "District Student Council President (70+ high schools)" AND "District
+    Student Council President", or ended with a leadership line that just re-listed
+    three ECs ("Model UN conference chair, diversity council board member, ...").
+    A leadership item is dropped when most of its words already appear in a line
+    we're showing; a comma-joined leadership line keeps only its uncovered parts."""
+    out, toks = [], []
+    def covered(item):
+        t = _ec_toks(item)
+        return bool(t) and any(len(t & u) >= max(1, round(0.7 * len(t))) for u in toks)
+    for e in ecs:
+        if not covered(e):
+            out.append(e); toks.append(_ec_toks(e))
+    for l in lead:
+        parts = [x.strip() for x in re.split(r"[;,]| and ", l) if x.strip()]
+        keep = [x for x in parts if not covered(x)]
+        if not keep:
+            continue
+        line = l if len(keep) == len(parts) else ", ".join(keep)
+        out.append(line); toks.append(_ec_toks(line))
+    return out
+
+
 def _ap_count(aps):
     """How many APs a demo profile claims.
 
@@ -16446,12 +16479,7 @@ def profile_slide_export(slug):
     # EXTRACURRICULARS: ecs + leadership (residency now shown under Academics above)
     ecs = [x.strip() for x in (p.get("ecs") or "").split("\n") if x.strip()]
     lead = [x.strip() for x in (p.get("leadership") or "").split("\n") if x.strip()]
-    ec_lines = []
-    seen = set()
-    for e in ecs + lead:
-        k = e.lower()
-        if k not in seen:
-            seen.add(k); ec_lines.append(e)
+    ec_lines = _merge_ecs(ecs, lead)
 
     logo_url = INST_LOGOS.get(slug) or SCHOOL_LOGOS.get(slug)
     if logo_url:
@@ -16636,10 +16664,7 @@ def _profile_card_body(p, title, accent, footer_html):
         acad.append(plainln(aw))
     ecs = [x.strip() for x in (p.get("ecs") or "").split("\n") if x.strip()]
     lead = [x.strip() for x in (p.get("leadership") or "").split("\n") if x.strip()]
-    ec_lines, seen = [], set()
-    for e in ecs + lead:
-        if e.lower() not in seen:
-            seen.add(e.lower()); ec_lines.append(e)
+    ec_lines = _merge_ecs(ecs, lead)
     head_css = "font-family:'AntonEmb','Anton',sans-serif;font-weight:400;letter-spacing:.5px;font-size:56px;margin:0 0 14px;color:#111"
     return (f'<div style="font-family:\'AntonEmb\',\'Anton\',sans-serif;font-weight:400;font-size:140px;line-height:.92;color:{accent};letter-spacing:-1px;margin:0 0 30px">{title}</div>'
             f'<div style="{head_css}">ACADEMICS</div>'
