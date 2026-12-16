@@ -6301,7 +6301,7 @@ def _ec_toks(s):
     return {w[:5] for w in re.findall(r"[a-z]+", (s or "").lower()) if w not in _EC_STOP and len(w) > 1}
 
 
-def _merge_ecs(ecs, lead):
+def _merge_ecs(ecs, lead, seen_text=""):
     """Profile-slide activities: ECs + leadership, minus repeats.
 
     2026-12-15: the old exact-match dedupe let near-duplicates through, so slides
@@ -6310,7 +6310,9 @@ def _merge_ecs(ecs, lead):
     three ECs ("Model UN conference chair, diversity council board member, ...").
     A leadership item is dropped when most of its words already appear in a line
     we're showing; a comma-joined leadership line keeps only its uncovered parts."""
-    out, toks = [], []
+    out = []
+    # awards already shown under Academics count as "shown" too ("Published Medical Article Author")
+    toks = [_ec_toks(x) for x in (seen_text or "").split("\n") if len(_ec_toks(x)) >= 2]
     def covered(item, frac):
         t = _ec_toks(item)
         return bool(t) and any(len(t & u) >= max(2, round(frac * len(t))) for u in toks)
@@ -16485,7 +16487,7 @@ def profile_slide_export(slug):
     # EXTRACURRICULARS: ecs + leadership (residency now shown under Academics above)
     ecs = [x.strip() for x in (p.get("ecs") or "").split("\n") if x.strip()]
     lead = [x.strip() for x in (p.get("leadership") or "").split("\n") if x.strip()]
-    ec_lines = _merge_ecs(ecs, lead)
+    ec_lines = _merge_ecs(ecs, lead, p.get("awards") or "")
 
     logo_url = INST_LOGOS.get(slug) or SCHOOL_LOGOS.get(slug)
     if logo_url:
@@ -16670,7 +16672,7 @@ def _profile_card_body(p, title, accent, footer_html):
         acad.append(plainln(aw))
     ecs = [x.strip() for x in (p.get("ecs") or "").split("\n") if x.strip()]
     lead = [x.strip() for x in (p.get("leadership") or "").split("\n") if x.strip()]
-    ec_lines = _merge_ecs(ecs, lead)
+    ec_lines = _merge_ecs(ecs, lead, p.get("awards") or "")
     head_css = "font-family:'AntonEmb','Anton',sans-serif;font-weight:400;letter-spacing:.5px;font-size:56px;margin:0 0 14px;color:#111"
     return (f'<div style="font-family:\'AntonEmb\',\'Anton\',sans-serif;font-weight:400;font-size:140px;line-height:.92;color:{accent};letter-spacing:-1px;margin:0 0 30px">{title}</div>'
             f'<div style="{head_css}">ACADEMICS</div>'
