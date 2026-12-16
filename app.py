@@ -6298,7 +6298,8 @@ _EC_STOP = {"the", "a", "an", "of", "and", "for", "at", "in", "on", "to", "with"
 
 def _ec_toks(s):
     # crude 5-char stems so leader/leadership, director/directed match; numbers ignored
-    return {w[:5] for w in re.findall(r"[a-z]+", (s or "").lower()) if w not in _EC_STOP and len(w) > 1}
+    s = re.sub(r"\bnhs\b", "national honor society", (s or "").lower())   # "NHS President" = "National Honor Society President"
+    return {w[:5] for w in re.findall(r"[a-z]+", s) if w not in _EC_STOP and len(w) > 1}
 
 
 def _merge_ecs(ecs, lead, seen_text=""):
