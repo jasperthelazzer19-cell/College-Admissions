@@ -6316,8 +6316,11 @@ def _merge_ecs(ecs, lead, seen_text=""):
     def covered(item, frac):
         t = _ec_toks(item)
         return bool(t) and any(len(t & u) >= max(2, round(frac * len(t))) for u in toks)
+    def near(e):   # two activity lines about the same thing ("Varsity Track Athlete" / "Track Athlete coached by ...")
+        t = _ec_toks(e)
+        return any(len(t & u) >= max(2, 0.6 * min(len(t), len(u))) for u in toks)
     for e in ecs:
-        if not covered(e, 0.85):
+        if not covered(e, 0.85) and not near(e):
             out.append(e); toks.append(_ec_toks(e))
     for l in lead:
         # split on commas/semicolons OUTSIDE parentheses; drop 1-word fragments ("grades 11-12")
