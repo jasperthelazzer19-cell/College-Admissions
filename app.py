@@ -6297,7 +6297,8 @@ _EC_STOP = {"the", "a", "an", "of", "and", "for", "at", "in", "on", "to", "with"
 
 
 def _ec_toks(s):
-    return {w for w in re.findall(r"[a-z0-9]+", (s or "").lower()) if w not in _EC_STOP and len(w) > 1}
+    # crude 5-char stems so leader/leadership, director/directed match; numbers ignored
+    return {w[:5] for w in re.findall(r"[a-z]+", (s or "").lower()) if w not in _EC_STOP and len(w) > 1}
 
 
 def _merge_ecs(ecs, lead):
@@ -6310,15 +6311,20 @@ def _merge_ecs(ecs, lead):
     A leadership item is dropped when most of its words already appear in a line
     we're showing; a comma-joined leadership line keeps only its uncovered parts."""
     out, toks = [], []
-    def covered(item):
+    def covered(item, frac):
         t = _ec_toks(item)
-        return bool(t) and any(len(t & u) >= max(1, round(0.7 * len(t))) for u in toks)
+        return bool(t) and any(len(t & u) >= max(2, round(frac * len(t))) for u in toks)
     for e in ecs:
-        if not covered(e):
+        if not covered(e, 0.85):
             out.append(e); toks.append(_ec_toks(e))
     for l in lead:
-        parts = [x.strip() for x in re.split(r"[;,]| and ", l) if x.strip()]
-        keep = [x for x in parts if not covered(x)]
+        # split on commas/semicolons OUTSIDE parentheses; drop 1-word fragments ("grades 11-12")
+        if len(_ec_toks(l)) < 2:
+            continue
+        parts = [x.strip() for x in re.split(r"[;,](?![^(]*\))", l) if x.strip()]
+        if any(len(_ec_toks(x)) < 2 for x in parts):   # "President, Math Club" is one item, not a list
+            parts = [l]
+        keep = [x for x in parts if not covered(x, 0.6)]
         if not keep:
             continue
         line = l if len(keep) == len(parts) else ", ".join(keep)
