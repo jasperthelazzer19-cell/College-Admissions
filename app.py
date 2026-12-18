@@ -2288,7 +2288,24 @@ def fetch_scorecard(c):
         # Best match: the result whose name most closely matches our target.
         target = name.lower()
         results.sort(key=lambda x: abs(len(x.get("school.name","")) - len(target)))
-        row = results[0]
+        # 2026-12-17: closest-name-LENGTH alone matched 18 schools to the wrong
+        # college (NYU -> a 74%-admit school, Northwestern -> 93%, UNH -> 163k
+        # students). Prefer an exact name match, and reject any candidate whose
+        # admit rate or size is wildly off our own hand-typed values.
+        exact = [x for x in results if (x.get("school.name") or "").lower() == target]
+        def _plausible(x):
+            a = x.get("latest.admissions.admission_rate.overall")
+            s = x.get("latest.student.size")
+            if a is not None and c.get("accept") and abs(a - c["accept"]) > 0.2:
+                return False
+            if s and c.get("size") and not (0.4 < s / c["size"] < 2.5):
+                return False
+            return True
+        cands = [x for x in (exact or results) if _plausible(x)]
+        if not cands:
+            print(f"Scorecard: no plausible match for {c['slug']} (name='{name}'), skipping")
+            return None
+        row = cands[0]
         accept = row.get("latest.admissions.admission_rate.overall")
         sat_cr_25 = row.get("latest.admissions.sat_scores.25th_percentile.critical_reading")
         sat_cr_75 = row.get("latest.admissions.sat_scores.75th_percentile.critical_reading")
@@ -6320,8 +6337,21 @@ def _merge_ecs(ecs, lead, seen_text=""):
     def near(e):   # two activity lines about the same thing ("Varsity Track Athlete" / "Track Athlete coached by ...")
         t = _ec_toks(e)
         return any(len(t & u) >= max(2, 0.6 * min(len(t), len(u))) for u in toks)
+    def acro(e):   # 2026-12-16: "Founder, JCL Latin Chapter" vs "Founded school's Junior Classical League chapter"
+        for a in re.findall(r"\b[A-Z]{3,5}\b", e):
+            for prev in out:
+                ini = "".join(w[0] for w in re.findall(r"[A-Za-z]+", prev) if w[0].isupper())
+                if a in ini or a in re.findall(r"\b[A-Z]{3,5}\b", prev):
+                    if len((_ec_toks(e) - {a.lower()[:5]}) & _ec_toks(prev)) >= 1:
+                        return True
+        for prev in out:
+            for a in re.findall(r"\b[A-Z]{3,5}\b", prev):
+                ini = "".join(w[0] for w in re.findall(r"[A-Za-z]+", e) if w[0].isupper())
+                if a in ini and len((_ec_toks(prev) - {a.lower()[:5]}) & _ec_toks(e)) >= 1:
+                    return True
+        return False
     for e in ecs:
-        if not covered(e, 0.85) and not near(e):
+        if not covered(e, 0.85) and not near(e) and not acro(e):
             out.append(e); toks.append(_ec_toks(e))
     for l in lead:
         # split on commas/semicolons OUTSIDE parentheses; drop 1-word fragments ("grades 11-12")
@@ -6333,7 +6363,7 @@ def _merge_ecs(ecs, lead, seen_text=""):
         def recap(x):   # long summary line whose words are spread across lines already shown
             t, allt = _ec_toks(x), set().union(*toks) if toks else set()
             return len(t) >= 4 and len(t & allt) >= 0.6 * len(t)
-        keep = [x for x in parts if not covered(x, 0.6) and not recap(x)]
+        keep = [x for x in parts if not covered(x, 0.6) and not recap(x) and not acro(x)]
         if not keep:
             continue
         line = l if len(keep) == len(parts) else ", ".join(keep)
