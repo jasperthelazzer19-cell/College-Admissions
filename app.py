@@ -6315,7 +6315,8 @@ _EC_STOP = {"the", "a", "an", "of", "and", "for", "at", "in", "on", "to", "with"
 
 def _ec_toks(s):
     # crude 5-char stems so leader/leadership, director/directed match; numbers ignored
-    s = re.sub(r"\bnhs\b", "national honor society", (s or "").lower())   # "NHS President" = "National Honor Society President"
+    s = re.sub(r"\bnhs\b", "national honor society", (s or "").lower())
+    s = re.sub(r"\breps?\b", "representative", s)   # "High School Rep, ..." = "High School Representative"   # "NHS President" = "National Honor Society President"
     return {w[:5] for w in re.findall(r"[a-z]+", s) if w not in _EC_STOP and len(w) > 1}
 
 
