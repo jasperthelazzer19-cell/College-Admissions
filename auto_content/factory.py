@@ -497,7 +497,8 @@ def make_decide(dry=False, slug=None):
     gen_profile.generate(slug, uid=38)
     short, accent = app._school_brand(slug, gA["name"])
     lines = random.choice([
-        ["ONLY ONE", "GETS INTO", f"{short}.", "WHICH ONE?"],
+        # 2026-12-18: "ONLY ONE GETS INTO X" dropped (read like we were reporting a real result)
+        ["WHO WOULD YOU", "ADMIT TO", f"{short}?"],
         ["A OR B", "FOR", f"{short}?"],
         ["YOU'RE THE", f"{short}", "ADMISSIONS OFFICER.", "PICK ONE."],
         ["WHICH ONE", "WOULD YOU", "ADMIT TO", f"{short}?"],
