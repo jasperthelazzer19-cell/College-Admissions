@@ -6357,7 +6357,7 @@ def _merge_ecs(ecs, lead, seen_text=""):
         # split on commas/semicolons OUTSIDE parentheses; drop 1-word fragments ("grades 11-12")
         if len(_ec_toks(l)) < 2 or re.match(r"(?i)\s*(no|none)\b", l):   # "no formal officer roles"
             continue
-        parts = [x.strip() for x in re.split(r"[;,](?![^(]*\))", l) if x.strip()]
+        parts = [x.strip() for x in re.split(r"[;,](?![^(]*\))(?!\d{3})", l) if x.strip()]   # keep "1,000-person" whole
         if any(len(_ec_toks(x)) < 2 for x in parts):   # "President, Math Club" is one item, not a list
             parts = [l]
         def recap(x):   # long summary line whose words are spread across lines already shown
